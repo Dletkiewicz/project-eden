@@ -6,4 +6,6 @@ float3 sea=lerp(float3(.009,.058,.132),float3(.012,.33,.36),smoothstep(.0,.72,sh
 sea=lerp(sea,float3(.18,.68,.59),smoothstep(.46,1.,shoal));
 float surf=saturate(Weights.g+(ripple-.5)*.49);
 float wash=smoothstep(.70,.89,surf+.08*sin(35*surf-1.6*t));
+float crest=.5+.5*cos(26*Weights.g-1.45*t+7*ripple+6*E.fb(p*.14));
+wash=max(wash,.38*smoothstep(.74,1.,crest)*smoothstep(.15,.64,surf)*smoothstep(.25,.68,ripple));
 return lerp(sea*(.83+.35*ripple),float3(.85,.96,.91),wash);

@@ -7,8 +7,14 @@
 
 ## 0.1.1 · Weryfikacja krajobrazu
 
+- [Audyt Land1](Docs/Fidelity.md), obiekty i roślinność według skryptu, dodatkowa geometria, wiatr i podstawowy chwyt.
+
+## 0.1.2 · Zgodność treści
+
+- Sprawdzić brakujące strumienie, pola, latarnie i pozostałe typy skryptu. Przed kolejną wyspą rozszerzyć raport dla jej danych.
+
 - Porównać kąty i położenie budynków oraz punkty brzegowe z referencjami oryginału. Poprawić ostre przejścia skał i osadzenie głazów.
-- Zmierzyć czas klatek podczas zwykłej gry w 1080p i przy pełnym obrocie nad zwartym lasem. Dodać kontrolę kolizji kamery z obiektami oraz test myszy i kółka.
+- Zmierzyć czas klatek podczas zwykłej gry w 1080p i przy pełnym obrocie nad zwartym lasem. Rozszerzyć test kolizji kamery o widoczność celu oraz test myszy i kółka.
 - Sprawdzić LOD lasu, drogę do wioski, przezroczystość płotów, wahania wody i wiatr.
 
 ## 0.2.0 · Pierwsza interakcja

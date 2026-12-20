@@ -163,6 +163,79 @@ def tree(name, height, spread, shade, sun, bark):
     return m.data()
 
 
+def conifer(name, layers, base, green, tips):
+    """Whorled evergreen boughs, with more open lower branches on the pine."""
+    m = Mesh(name)
+    rand = m.rng.uniform
+    pine = name == "pine"
+    lean = rand(-.18, .18)
+
+    def axis(z):
+        return (lean * math.sin(.49 * z), .08 * math.sin(.88 * z), z)
+
+    bark = (128, 83, 55) if pine else (91, 64, 51)
+    m.branch([(axis(z), r, light) for z, r, light in
+              [(-.45, .39, .6), (1, .21, 1), (3, .15, .95), (6, .1, .67),
+               (8, .065, .58), (9.63, .024, .79)]], bark, 7)
+    for level in range(layers):
+        t = level / (layers - 1)
+        z = base + (9.46 - base) * t
+        span = 2.54 * (1 - t) ** (.58 if pine else .92) + .25
+        count = round(8 - t * 3)
+        for j in range(count):
+            yaw = level * GOLDEN_ANGLE + (j + rand(-.12, .12)) * math.tau / count
+            length = span * rand(.81, 1.08)
+            drop = length * (rand(.17, .42) if not pine else rand(-.2, .07))
+            root = axis(z + rand(-.19, .19) * (1 - t))
+            middle = offset(root, yaw, length * .29, -.23 * drop)
+            light = tint(blend(green, tips, .47 + t * .43), rand(.91, 1.13))
+            if pine and t < .63:
+                m.branch([(root, .078, .76), (middle, .045, .72)], bark, 4)
+            prev = [m.vertex(middle if pine and t < .63 else root, tint(green, .73))]
+            for f, width in ((.45 if pine else .23, .29), (.62, .32), (.83, .14)):
+                hub = offset(root, yaw, length * f, -drop * f + .09)
+                ring = []
+                for q in range(10):
+                    a = math.tau * q / 10
+                    side = math.cos(a) * width * length * rand(.62, 1.26)
+                    lift = math.sin(a)
+                    point = offset(hub, yaw + math.pi / 2, side,
+                                   lift * (.26 + width * .47) * (1 - .63 * t ** 4) - .5 * abs(side))
+                    point = offset(point, yaw, length * rand(-.08, .08))
+                    color = blend(green, light, .52 + .46 * lift)
+                    ring.append(m.vertex(point, tint(color, rand(.78, 1.19))))
+                m.join(prev, ring)
+                prev = ring
+            tip = offset(root, yaw, length, -drop + rand(-.08, .24))
+            m.join(prev, [m.vertex(tip, light)])
+    top = [m.vertex(offset(axis(8.82), i * math.tau / 7, rand(.42, .61), rand(-.25, .08)), green)
+           for i in range(7)]
+    m.join(top, [m.vertex(axis(10), tips)])
+    return m.data()
+
+
+def burnt():
+    m = Mesh("burnt")
+    rand = m.rng.uniform
+    bark = (73, 58, 52)
+    trunk = [(0, 0, -.62), (.15, 0, 1.1), (-.18, .16, 3.1), (.31, .34, 5.3),
+             (.48, .03, 7.6), (.19, -.19, 9.18), (.34, -.17, 10)]
+    m.branch(zip(trunk, (.89, .52, .43, .32, .21, .11, .073),
+                 (.64, 1.1, .74, .82, 1, .66, 1.41)), bark, 9)
+    for i in range(11):
+        angle = GOLDEN_ANGLE * i
+        origin = trunk[1 + i // 3]
+        length = rand(2.94, 4.12) * (1 - .047 * i)
+        elbow = offset(origin, angle, .48 * length, rand(.42, 1.13))
+        fork = offset(elbow, angle + rand(-.53, .53), .32 * length, rand(.14, .49))
+        tip = offset(fork, angle - .12, .22 * length, rand(.28, .71))
+        m.branch([(origin, .23, .72), (elbow, .17, .91), (fork, .12, .75), (tip, .05, 1.4)], bark, 6)
+        split = offset(elbow, angle + .84, .29 * length, .49)
+        snapped = offset(split, angle + 1.34, .18 * length, rand(.19, .61))
+        m.branch([(elbow, .1, .89), (split, .07, .74), (snapped, .035, 1.31)], bark, 5)
+    return m.data()
+
+
 def palm():
     m = Mesh("palm")
     rand = m.rng.uniform
@@ -268,7 +341,11 @@ def main():
         tree("tree2", 12.8, 2.45, (26, 75, 55), (107, 171, 90), (163, 138, 104)),
         tree("tree3", 8.3, 3.15, (64, 96, 42), (191, 181, 73), (99, 74, 57)),
         palm(), shrub(), meadow(), meadow(flowers=True),
-        rock("rock", 1.72, 1.28, 1.9), rock("rock2", 2.08, .95, .76), rock("rock3", 1.35, 1.2, 2.75)
+        rock("rock", 1.72, 1.28, 1.9), rock("rock2", 2.08, .95, .76), rock("rock3", 1.35, 1.2, 2.75),
+        conifer("conifer", 10, 2.15, (22, 68, 51), (120, 166, 87)),
+        conifer("conifer2", 11, 1.78, (21, 63, 54), (98, 155, 110)),
+        conifer("pine", 8, 3.42, (44, 75, 43), (136, 176, 76)),
+        burnt(),
     ]
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(json.dumps({"meshes": meshes}, separators=(",", ":"), allow_nan=False), encoding="utf-8")

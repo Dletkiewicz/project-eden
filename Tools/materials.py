@@ -67,7 +67,11 @@ def material(name, kind):
     slots = [("color", prop.MP_BASE_COLOR)]
     if kind != "props":
         slots.append(("normal", prop.MP_NORMAL))
+    else:
+        slots.append(("wind", prop.MP_WORLD_POSITION_OFFSET))
     for i, (suffix, slot) in enumerate(slots):
+        if suffix == "wind":
+            feeds = dict(XY=uv, Seconds=time, Phase=node(u.MaterialExpressionPerInstanceRandom, -980, 710))
         custom = node(u.MaterialExpressionCustom, -470, i*300)
         custom.set_editor_property("description", kind + " " + suffix)
         code = (ROOT / "noise.hlsl").read_text() + "\n" + (ROOT / f"{kind}_{suffix}.hlsl").read_text()

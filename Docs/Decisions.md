@@ -12,3 +12,9 @@
 ## Zastosowanie ustaleń z BW-Light-Tools
 
 Porównano lokalny HEAD i zdalne HEAD 1554891 wersji 0.4.0, README, ROADMAP, CHANGELOG, instrukcje i kod narzędzi. Landscape.cs i manifest pomagają identyfikować LND, Detail.cs opisuje atlas. Villagers.cs, narzędzia People i Visual opisują granice części L3D, przypisania kości oraz maski. Learning/build.ps1 weryfikuje układ Info. Własne narzędzia Eden odczytują obiekty statyczne, omijają warianty szkieletowe i nie zapisują parametrów nauki. Obsługa Win32 w Light.cs, rejestr profili, dgVoodoo2 i odwracalny instalator są specyficzne dla poprzedniego silnika. Eden nie wymaga ich uruchamiania.
+
+## 0.1.1 · Priorytet zgodności mapy
+
+Każdy trójkąt LND dzielimy na cztery, zachowując oryginalną płaszczyznę. W trybie -EdenSmooth środek krawędzi otrzymuje korektę Hermite’a z gradientów końców. Ograniczają ją rozpiętość wysokości, połowa odległości od lustra wody i limit 35 cm. Rozmieszczenie obiektów i test wysokości korzystają z LND w obu wariantach. Na stokach może wystąpić różnica między powierzchnią a podstawą modelu.
+
+Kamera i dłoń dzielą listę obwiedni instancji w centymetrach. Przy 1749 pozycjach sprawdzamy listę liniowo. Przed rozbudową populacji należy zmierzyć koszt i rozważyć indeks przestrzenny.

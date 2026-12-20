@@ -23,6 +23,14 @@ public:
 private:
     void View(int32 Index);
     void UpdatePose(float Seconds);
+    int32 Nearest() const;
+    void MoveHeld(bool bDrop);
+    void Restore();
+    void CheckHand();
+    double LiftAt(FVector Position) const;
+    int32 Held=INDEX_NONE;
+    bool bHand=false;
+    double Lift=0;
     void Tour(float Seconds);
 
     UPROPERTY()

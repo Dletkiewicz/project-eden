@@ -25,6 +25,7 @@ function Invoke-EdenImport {
         Invoke-EdenCommand python @("Tools/$tool.py",'--game',$Game)
     }
     Invoke-EdenCommand python @('Tools/flora.py')
+    Invoke-EdenCommand python @('Tools/fidelity.py','--root',$Game)
 }
 function Build-EdenEditor {
     Invoke-EdenCommand "$engine\Build\BatchFiles\Build.bat" @('ProjectEdenEditor','Win64','Development',"-Project=$project",'-WaitMutex','-NoHotReloadFromIDE','-MaxParallelActions=7')
@@ -46,9 +47,9 @@ function Test-EdenTour {
     $markers=Select-String -LiteralPath $log -CaseSensitive -Pattern 'EDEN_|Error:|Failed to compile'
     $markers.Line
     if ($process.ExitCode -ne 0 -or !($markers.Line -match 'EDEN_CONTROLS PASS') -or
-        !($markers.Line -match 'EDEN_TOUR 1920x1080') -or ($markers.Line -match 'Error:|Failed to compile') -or
-        @($markers.Line -match 'EDEN_SHOT').Count -ne 4) { throw "Check $log" }
-    foreach ($index in 0..3) {
+        !($markers.Line -match 'EDEN_HAND_COLLISION PASS') -or !($markers.Line -match 'EDEN_TOUR 1920x1080') -or ($markers.Line -match 'Error:|Failed to compile') -or
+        @($markers.Line -match 'EDEN_SHOT').Count -ne 5) { throw "Check $log" }
+    foreach ($index in 0..4) {
         $shot=Get-Item -LiteralPath "$root\Builds\Windows\ProjectEden\Saved\Screenshots\Windows\Eden$index.png"
         if ($shot.Length -lt 1024 -or $shot.LastWriteTime -lt $started) { throw "Missing or stale image $shot" }
     }

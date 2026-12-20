@@ -1,5 +1,12 @@
 # Historia zmian
 
+## 0.1.1 · 2026-12-20 · Land1
+
+- Dodano niezależny audyt LND i rozmieszczenia oraz powrót do celu kamery samouczka. Usunięto losowe pozycje scenerii.
+- Rozszerzono import o 159 obiektów i pełniejsze transformacje 241 instancji. Dodano kamienne cokoły dla sześciu wariantów domów.
+- Zagęszczono teren, dodano opcjonalne wygładzanie, cztery warianty drzew i ruch koron. Zmieniono pianę, kierunek słońca i światło nieba.
+- Kamera omija obwiednie. Prototyp dłoni przenosi głazy i zabawki oraz przywraca układ. Test pakietu sprawdza pięć ujęć i zmianę transformacji.
+
 ## 0.1.0 · 2026-12-20 · The First Island
 
 - Utworzono prywatny projekt C++ UE 5.9 i narzędzia do lokalnej konwersji wyspy, katalogowania formatów, kompilacji, pakowania oraz testów.

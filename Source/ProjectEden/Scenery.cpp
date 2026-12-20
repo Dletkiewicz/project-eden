@@ -39,7 +39,7 @@ UStaticMesh* MakeModel(const FDocument& Json, UMaterialInterface* Material)
         Instances.Add(ID);
         FLinearColor Color=FLinearColor::FromSRGBColor(FColor(V[3]->AsNumber(),V[4]->AsNumber(),V[5]->AsNumber()));
         Builder.SetInstanceColor(ID,FVector4f(Color.R,Color.G,Color.B,1));
-        Builder.SetInstanceUV(ID,V.Num()==8 ? FVector2D(V[6]->AsNumber(),V[7]->AsNumber()) : FVector2D(-1,-1));
+        Builder.SetInstanceUV(ID,V.Num()==8 ? FVector2D(V[6]->AsNumber(),V[7]->AsNumber()) : FVector2D(-1,Json->GetStringField(TEXT("name")).StartsWith(TEXT("MSH_")) ? 0. : FMath::Clamp(Point.Z*.1,0.,1.)));
     }
     N.SetNumZeroed(P.Num());
     const auto& Indices=Json->GetArrayField(TEXT("indices"));
@@ -84,78 +84,44 @@ void AEdenIsland::Scenery()
         return;
     }
     TMap<FString,TArray<FTransform>> Batches;
-    auto Place=[&](FString Name,double X,double Y,double Yaw,double Size)
+    auto Place=[&](FString Name,double X,double Y,double Yaw,double Size,double Height=0,double Rx=0,double Rz=0)
     {
-        const bool bRock=Name.StartsWith(TEXT("rock"));
-        double Height=Grid.Ground(X,Y);
-        FVector Scale(Size);
-        FRotator Rotation(0,Yaw,0);
-        if (bRock)
-        {
-            Height-=Size*.38;
-            Scale.X*=1.6;
-            Rotation.Pitch=FMath::Sin(X)*23;
-            Rotation.Roll=FMath::Cos(Y)*22;
-        }
-        Batches.FindOrAdd(Name).Emplace(Rotation,Grid.World(X,Y,Height),Scale);
+        FQuat Rotation=FQuat(FVector::ForwardVector,Rx)*FQuat(FVector::UpVector,FMath::DegreesToRadians(Yaw))
+            *FQuat(FVector::RightVector,Rz);
+        Batches.FindOrAdd(Name).Emplace(Rotation,Grid.World(X,Y,Grid.Ground(X,Y)+Height),FVector(Size));
     };
     const auto& Models=Props->GetArrayField(TEXT("meshes"));
     for (const auto& Row:Props->GetArrayField(TEXT("instances")))
     {
         const auto& V=Row->AsArray();
-        if (V.Num()!=5 || !Models.IsValidIndex(V[0]->AsNumber())) continue;
+        if ((V.Num()!=5 && V.Num()!=8) || !Models.IsValidIndex(V[0]->AsNumber())) continue;
         Place(Models[int32(V[0]->AsNumber())]->AsObject()->GetStringField(TEXT("name")),
-            V[1]->AsNumber(),V[2]->AsNumber(),V[3]->AsNumber(),V[4]->AsNumber());
+            V[1]->AsNumber(),V[2]->AsNumber(),V[3]->AsNumber(),V[4]->AsNumber(),
+            V.Num()==8 ? V[5]->AsNumber() : 0,V.Num()==8 ? V[6]->AsNumber() : 0,V.Num()==8 ? V[7]->AsNumber() : 0);
     }
-    FRandomStream Dice(20010327);
-    auto Roll=[&](double A,double B){return Dice.FRandRange(A,B);};
     const auto& Trees=Props->GetArrayField(TEXT("trees"));
     const auto& Types=Props->GetArrayField(TEXT("treeTypes"));
-    const TCHAR* Oaks[]={TEXT("tree"),TEXT("tree2"),TEXT("tree3")};
-    const TCHAR* Rocks[]={TEXT("rock"),TEXT("rock2"),TEXT("rock3")};
     for (int32 I=0; I<Trees.Num(); ++I)
     {
         const auto& V=Trees[I]->AsArray();
         if (V.Num()!=4 || !Types.IsValidIndex(I)) continue;
         int32 Type=Types[I]->AsNumber();
-        bool bShrub=Type>=13 && Type<=15;
-        const TCHAR* Kind=bShrub ? TEXT("shrub") : (Type>=8 && Type<=11 ? TEXT("palm") : Oaks[Dice.RandRange(0,2)]);
-        Place(Kind,V[0]->AsNumber(),V[1]->AsNumber(),V[2]->AsNumber(),V[3]->AsNumber()*(bShrub ? 5. : 1.));
-    }
-    // Clusters on the original land. Keep extra fine detail near the Norse settlement.
-    for (int32 I=0; I<13000; ++I)
-    {
-        bool Local=I>=10000;
-        double X=Local ? Roll(1650,1930) : Roll(Grid.Left,Grid.Left+(Grid.Width-1)*Grid.Step);
-        double Y=Local ? Roll(2530,2790) : Roll(Grid.Top,Grid.Top+(Grid.Height-1)*Grid.Step);
-        double Z=Grid.Ground(X,Y);
-        if (Z<Grid.Sea+.4) continue;
-        double Slope=FMath::Abs(Grid.Ground(X+2,Y)-Z)+FMath::Abs(Grid.Ground(X,Y+2)-Z);
-        if ((!Local && (Slope>1.3 || Z<4) && Dice.FRand()<.21) || (Local && Dice.FRand()<.006))
+        const TCHAR* Kind;
+        double Height=10;
+        switch (Type)
         {
-            for (int J=0; J<3; ++J)
-            {
-                // Consume the same random samples on steep walls to keep the
-                // surrounding grove layout independent of this rejection.
-                double Size=Roll(.35,Local ? 1.05 : 2.8);
-                double Yaw=Roll(0,360), PY=Y+Roll(-3,3), PX=X+Roll(-3,3);
-                int32 Type=Dice.RandRange(0,2);
-                if (Slope<1.6 && Z<65 && Grid.Ground(PX,PY)>Grid.Sea)
-                    Place(Rocks[Type],PX,PY,Yaw,Size);
-            }
-            continue;
+        case 0: case 5: Kind=TEXT("tree"); Height=9.6268; break;
+        case 1: Kind=TEXT("tree2"); Height=12.8369; break;
+        case 3: Kind=TEXT("conifer"); break;
+        case 4: Kind=TEXT("conifer2"); break;
+        case 6: case 7: Kind=TEXT("tree3"); Height=8.6561; break;
+        case 8: case 9: case 10: case 11: Kind=TEXT("palm"); Height=10.4082; break;
+        case 12: Kind=TEXT("pine"); break;
+        case 13: case 14: case 15: Kind=TEXT("shrub"); Height=1.4108; break;
+        case 22: Kind=TEXT("burnt"); break;
+        default: UE_LOG(LogTemp,Error,TEXT("Unsupported tree %d"),Type); continue;
         }
-        if (Z<3 || Slope>1.5) continue;
-        if (!Local)
-        {
-            if (Dice.FRand()<.61)
-                Place(Z<6 ? TEXT("palm") : Oaks[Dice.RandRange(0,2)],X,Y,Roll(0,360),Roll(.7,1.35));
-            else Place(TEXT("shrub"),X,Y,Roll(0,360),Roll(.75,1.7));
-            continue;
-        }
-        if (Dice.FRand()<.09) Place(TEXT("shrub"),X,Y,Roll(0,360),Roll(.54,1.15));
-        for (int J=0; J<7; ++J)
-            Place(Dice.FRand()<.12 ? TEXT("flowers") : TEXT("grass"),X+Roll(-2,2),Y+Roll(-2,2),Roll(0,360),Roll(.65,1.45));
+        Place(Kind,V[0]->AsNumber(),V[1]->AsNumber(),V[2]->AsNumber(),V[3]->AsNumber()*10./Height);
     }
     int32 Total=0, Count=0;
     for (auto Set:{Props,Flora})
@@ -171,12 +137,16 @@ void AEdenIsland::Scenery()
         Group->SetupAttachment(RootComponent);
         Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Group->SetStaticMesh(Model);
-        if (Name==TEXT("grass") || Name==TEXT("flowers"))
+        const bool bLoose=Name.Contains(TEXT("BOULDER")) || Name.Contains(TEXT("TOY_"));
+        for (int32 I=0; I<Transforms->Num(); ++I)
         {
-            Group->SetCullDistances(7500,11500);
-            Group->SetCastShadow(false);
+            FSceneItem& Entry=Items.AddDefaulted_GetRef();
+            Entry.Group=Group;
+            Entry.Index=I;
+            Entry.Original=(*Transforms)[I];
+            Entry.Bounds=Model->GetBoundingBox().TransformBy(Entry.Original.ToMatrixWithScale());
+            Entry.bLoose=bLoose;
         }
-        else if (Name==TEXT("shrub")) Group->SetCullDistances(30000,45000);
         Group->AddInstances(*Transforms,false,false,false);
         Group->RegisterComponent();
         Total+=Transforms->Num();

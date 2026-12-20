@@ -68,6 +68,29 @@ def decode_block(data, dxt3):
     return pixels
 
 
+def bind_pose(mesh, offset, p, vertices):
+    """Bake the rigid bind transforms of the three Land1 animated prop types."""
+    count = u32(mesh, offset + 12)
+    if not count:
+        return vertices
+    require(count <= 4 and not u32(mesh, p + 40), "unsupported blended pose")
+    bones = list(struct.iter_unpack("<3i12f", span(mesh, u32(mesh, offset + 16), count * 60)))
+    groups = span(mesh, u32(mesh, p + 36), 4 * u32(mesh, p + 32))
+    result = []
+    for n, bone in struct.iter_unpack("<HH", groups):
+        require(bone < count, "bone index")
+        for vertex in vertices[len(result):len(result)+n]:
+            xyz, k = vertex[:3], bone
+            while k != -1:
+                parent, _, _, *m = bones[k]
+                require(-1 <= parent < k, "bone parent")
+                xyz = tuple(m[9+i] + sum(xyz[j] * m[j*3+i] for j in range(3)) for i in range(3))
+                k = parent
+            result.append((*xyz, *vertex[3:]))
+    require(len(result) == len(vertices), "incomplete pose")
+    return result
+
+
 class Archive:
     def __init__(self, data):
         self.slots = {}
@@ -84,7 +107,6 @@ class Archive:
         for offset, in struct.iter_unpack("<I", span(mesh, u32(mesh, 16), 4 * u32(mesh, 12))):
             if u32(mesh, offset) not in flags:
                 continue
-            require(u32(mesh, offset + 12) == 0, "skinned mesh")
             directory = span(mesh, u32(mesh, offset + 8), 4 * u32(mesh, offset + 4))
             for p, in struct.iter_unpack("<I", directory):
                 nv, v, nf, f = struct.unpack("<4I", span(mesh, p + 16, 16))
@@ -93,7 +115,7 @@ class Archive:
                 faces = list(struct.iter_unpack("<3H", span(mesh, f, nf * 6)))
                 require(all(max(t) < nv for t in faces), "triangle indices")
                 require(all(math.isfinite(x) for vertex in vertices for x in vertex), "NaN")
-                yield u32(mesh, p + 8), vertices, faces
+                yield u32(mesh, p + 8), bind_pose(mesh, offset, p, vertices), faces
 
     @lru_cache(maxsize=16384)
     def block(self, texture, x, y):
@@ -142,7 +164,9 @@ class Archive:
         # Bake filtered atlas colors to a refined, UV-seam-aware vertex grid.
         vertices, indices = [], []
         levels = 2 if name.startswith("MSH_B_") or "PILAR" in name else 0
-        for tex, points, faces in self.parts(index, {0xe0000800}):
+        if index in (81, 82):
+            levels = 4
+        for tex, points, faces in self.parts(index, {0xe0000800, 0xe0000801}):
             left, top = self.origin(tex)
             first = len(vertices)
             for _ in range(levels):
@@ -159,14 +183,41 @@ class Archive:
                                  round((top + v * TILE) / ATLAS_SIZE, 9)])
             # Swapping Y/Z reflects the space. Preserve outward cross products.
             for a, b, c in faces:
+                if index in (81, 82):
+                    u, v = (sum(points[k][i] for k in (a, b, c)) / 3 for i in (3, 4))
+                    if self.sample(tex, u, v)[3] < 128:
+                        continue
                 indices.extend((first + a, first + c, first + b))
         require(indices, f"no static geometry for {name}")
-        if name.startswith("MSH_B_") and not name.endswith("_STATUE"):
-            add_foundations(vertices, indices)
+        if name.startswith("MSH_B_") and index not in (69, 81, 82, 112, 148, 155, 212):
+            add_foundations(vertices, indices, index in (204, 205, 206, 207, 209, 210))
         return {"name": name, "vertices": vertices, "indices": indices}
 
 
-def add_foundations(vertices, indices):
+def add_plinth(vertices, indices, p, q):
+    """Lay a chamfered stone along a side wall, clear of the gable openings."""
+    dx, dy = q[0] - p[0], q[1] - p[1]
+    length = math.hypot(dx, dy)
+    if length < 0.30 or abs(dy) < abs(dx) or abs(p[0]) < 1.4:
+        return
+    tx, ty = dx / length, dy / length
+    tone = int(abs(p[0] * 157 + p[1] * 71)) % 15
+    base = len(vertices)
+    # Local tangent and its left normal form a positive basis in XY.
+    for z, inset, value in ((-0.18, 0, 76), (0.18, 0, 113), (0.22, 0.035, 142)):
+        a = 0.008 + inset
+        b = 0.145 - inset
+        for u, v in ((a, -b), (length-a, -b), (length-a, b), (a, b)):
+            vertices.append([round(p[0]+tx*u-ty*v, 5), round(p[1]+ty*u+tx*v, 5), z,
+                             value + tone, value + tone - 8, value + tone - 19])
+    for ring in (base, base + 4):
+        for i in range(4):
+            a, b = ring+i, ring+(i+1) % 4
+            indices.extend((a, b, b+4, a, b+4, a+4))
+    indices.extend(base+i for i in (0, 2, 1, 0, 3, 2, 8, 9, 10, 8, 10, 11))
+
+
+def add_foundations(vertices, indices, plinth=False):
     """Extend bottom wall edges below the pivot to meet sloping ground."""
     for i in range(0, len(indices), 3):
         a, b, c = indices[i:i+3]
@@ -180,6 +231,8 @@ def add_foundations(vertices, indices):
             vertices.extend(([*p[:3], 99, 86, 73], [*q[:3], 99, 86, 73],
                              [*p[:2], -2.5, 65, 57, 48], [*q[:2], -2.5, 65, 57, 48]))
             indices.extend((base + 1, base, base + 2, base + 1, base + 2, base + 3))
+            if plinth:
+                add_plinth(vertices, indices, p, q)
 
 
 def refine(points, faces):
@@ -206,6 +259,7 @@ def convert(root, atlas_path=None):
     info = dict(sections((root / "Scripts/info.dat").read_bytes()))["Info"]
     # Anchors are relative to the record's name field in this retail release.
     mobile = info.index(b"Short Celtic Fence\0")
+    objects = info.index(b"Mobile Egyptian Barrel\0")
     trees_start = info.index(b"Beech Tree\0")
     require(info.startswith(b"Tall Celtic Fence\0", mobile + 284), "mobile layout")
     require(info.startswith(b"Birch Tree\0", trees_start + 302), "tree layout")
@@ -225,16 +279,22 @@ def convert(root, atlas_path=None):
             anchor = info.index((tribe.title() + " Hut\0").encode("ascii"))
             index = u32(info, anchor + 440 * slots.index(slot) + 324)
             yaw, size = float(angle) / 1000, float(scale) / 1000
-        elif op == "CREATE_NEW_FEATURE":
-            position, key, angle, scale, _ = row
+        elif op in ("CREATE_NEW_FEATURE", "CREATE_ANIMATED_STATIC"):
+            position, key, angle, scale, *_ = row
             index = u32(info, info.index(key.encode("ascii") + b"\0") + 264)
             yaw, size = float(angle) / 1000, float(scale) / 1000
+        elif op == "CREATE_MOBILEOBJECT":
+            position, kind, angle, scale = row
+            require(int(kind) in (0, 17, 18, 19), "mobile object type")
+            index = u32(info, objects + 260 * int(kind) + 240)
+            yaw, size = float(angle) / 1000, float(scale) / 1000
+        elif op == "CREATE_BONFIRE":
+            position, _, angle, scale = row
+            index = u32(info, info.index(b"Bonfire\0") + 264)
+            yaw, size = float(angle), float(scale)
         elif op == "CREATE_MOBILE_STATIC":
-            position, kind, _, _, angle, _, scale = row
-            if int(kind) in (0, 1):
-                skipped["alpha fences"] += 1
-                continue
-            require(2 <= int(kind) <= 60, "mobile type")
+            position, kind, height, pitch, angle, roll, scale = row
+            require(0 <= int(kind) <= 60, "mobile type")
             index = u32(info, mobile + 284 * int(kind) + 264)
             yaw, size = float(angle), float(scale)
         elif op == "CREATE_NEW_TREE":
@@ -252,6 +312,10 @@ def convert(root, atlas_path=None):
         x, y = map(float, position.split(","))
         require(all(math.isfinite(n) for n in (x, y, yaw, size)) and size > 0, op)
         placement = [x, y, round(math.degrees(yaw), 5), round(size, 6)]
+        if op == "CREATE_MOBILE_STATIC":
+            extra = [float(height), float(pitch), float(roll)]
+            require(all(math.isfinite(n) for n in extra), "mobile orientation")
+            placement.extend(extra)
         if op == "CREATE_NEW_TREE":
             scene["trees"].append(placement)
             scene["treeTypes"].append(kind)

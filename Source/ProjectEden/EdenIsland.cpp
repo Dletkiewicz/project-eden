@@ -15,7 +15,7 @@ AEdenIsland::AEdenIsland()
     auto* Sun=CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Afternoon"));
     Sun->SetupAttachment(RootComponent);
     Sun->SetMobility(EComponentMobility::Movable);
-    Sun->SetRelativeRotation(FRotator(-29,12,0));
+    Sun->SetRelativeRotation(FRotator(-33,18,0));
     Sun->SetIntensity(4.0f);
     Sun->SetLightColor(FLinearColor(1.f,.89f,.72f));
     Sun->bAtmosphereSunLight=true;
@@ -29,7 +29,7 @@ AEdenIsland::AEdenIsland()
     auto* Fill=CreateDefaultSubobject<USkyLightComponent>(TEXT("Sky"));
     Fill->SetupAttachment(RootComponent);
     Fill->SetMobility(EComponentMobility::Movable);
-    Fill->SetIntensity(.68f);
+    Fill->SetIntensity(.76f);
     Fill->SetRealTimeCapture(true);
     auto* Mist=CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Sea mist"));
     Mist->SetupAttachment(RootComponent);
@@ -114,6 +114,47 @@ void AEdenIsland::Surface(bool bWater)
         if (X+1>=Grid.Width+Pad || Y+1>=Grid.Height+Pad) continue;
         if (bIn && Grid.Splits[I]) Tri.Append({A,C,B, B,C,D});
         else Tri.Append({A,C,D, A,D,B});
+    }
+    if (!bWater)
+    {
+        // Split shared edges once. The reference mode keeps the exact LND planes.
+        const bool bSmooth=FParse::Param(FCommandLine::Get(),TEXT("EdenSmooth"));
+        TMap<FIntPoint,int32> Edges;
+        double MaxShift=0;
+        auto Middle=[&](int32 A,int32 B)
+        {
+            FIntPoint Key(FMath::Min(A,B),FMath::Max(A,B));
+            if (const int32* Found=Edges.Find(Key)) return *Found;
+            const int32 Id=P.Num();
+            Edges.Add(Key,Id);
+            FVector M=(P[A]+P[B])*.5;
+            if (bSmooth)
+            {
+                // Hermite midpoint from endpoint gradients, bounded in centimetres.
+                auto Grade=[&](int32 I){ return -FVector::DotProduct(FVector(N[I].X,N[I].Y,0),P[B]-P[A])/N[I].Z; };
+                double Shift=FMath::Clamp((Grade(A)-Grade(B))*.125,-35.,35.);
+                double Limit=FMath::Min(FMath::Abs(P[B].Z-P[A].Z)*.5,FMath::Abs(M.Z-Grid.Sea*100.)*.5);
+                Shift=FMath::Clamp(Shift,-Limit,Limit);
+                MaxShift=FMath::Max(MaxShift,FMath::Abs(Shift));
+                M.Z+=Shift;
+            }
+            P.Add(M);
+            UV.Add((UV[A]+UV[B])*.5);
+            N.Add((N[A]+N[B]).GetSafeNormal());
+            const FColor L=Colors[A], R=Colors[B];
+            Colors.Emplace((L.R+R.R)/2,(L.G+R.G)/2,(L.B+R.B)/2,(L.A+R.A)/2);
+            return Id;
+        };
+        TArray<int32> Fine;
+        Fine.Reserve(Tri.Num()*4);
+        for (int32 I=0; I<Tri.Num(); I+=3)
+        {
+            int32 A=Tri[I], B=Tri[I+1], C=Tri[I+2];
+            int32 AB=Middle(A,B), BC=Middle(B,C), CA=Middle(C,A);
+            Fine.Append({A,AB,CA, AB,B,BC, CA,BC,C, AB,BC,CA});
+        }
+        Tri=MoveTemp(Fine);
+        UE_LOG(LogTemp,Display,TEXT("EDEN_SURFACE triangles=%d maxShiftCm=%.3f"),Tri.Num()/3,MaxShift);
     }
     auto* Mesh=NewObject<UProceduralMeshComponent>(this,NAME_None,RF_Transient|RF_DuplicateTransient);
     Mesh->SetupAttachment(RootComponent);

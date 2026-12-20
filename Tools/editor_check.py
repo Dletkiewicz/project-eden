@@ -1,5 +1,6 @@
 """Check the real editor viewport using -ExecutePythonScript, outside PIE."""
 from pathlib import Path
+import json
 import unreal as u
 
 editor = u.get_editor_subsystem(u.UnrealEditorSubsystem)
@@ -20,7 +21,9 @@ def tick(dt):
         if elapsed > 7 and not captured:
             groups = island.get_components_by_class(u.InstancedStaticMeshComponent)
             meshes = island.get_components_by_class(u.ProceduralMeshComponent)
-            if len(groups) != 50 or len(meshes) != 2:
+            source = json.loads((Path(u.Paths.convert_relative_path_to_full(u.Paths.project_content_dir())) / "Local/Props.json").read_text())
+            total = sum(g.get_instance_count() for g in groups)
+            if total != len(source["trees"]) + len(source["instances"]) or len(meshes) != 2:
                 raise RuntimeError(f"Unexpected groups: {len(groups)}, terrain/water: {len(meshes)}")
             filename = str(Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir())) / "EditorView.png")
             u.AutomationLibrary.take_high_res_screenshot(1600, 900, filename)

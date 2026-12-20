@@ -16,6 +16,23 @@ Geometria powstaje proceduralnie w Project Eden. Modele nie zawierają danych z 
 | rock | 64 | 2,08 m |
 | rock2 | 64 | 0,84 m |
 | rock3 | 64 | 2,88 m |
+| conifer | 3977 | 10,00 m |
+| conifer2 | 4337 | 10,00 m |
+| pine | 3485 | 10,00 m |
+| burnt | 724 | 10,00 m |
+
+## Gatunki z Land1
+
+Nazwy typów zweryfikowano w tabeli Info pliku `Scripts/info.dat`. W wersji 0.1.1 generator dodaje cztery modele przeznaczone dla 438 istniejących punktów skryptu. Nie losuje nowych pozycji. Dwa iglaki różnią się barwą, gęstością i wysokością najniższych gałęzi. Sosna ma wyżej osadzoną koronę i odsłonięte gałęzie. Spalone drzewo ma ciemny pień i połamane konary.
+
+| Typ | Nazwa w danych | Model | Liczba na wyspie |
+|---|---|---|---:|
+| 3 | Conifer Tree | conifer | 116 |
+| 4 | Conifer A Tree | conifer2 | 206 |
+| 12 | Pine Tree | pine | 113 |
+| 22 | Burnt Tree | burnt | 3 |
+
+Pole skali w `Props.json` odnosi się do modelu o wysokości 10 m. Dla nowych gatunków stosuje się je wprost. Dla pozostałych siatek skala instancji wynosi `skala * 10 / maxZ`, gdzie `maxZ` jest wysokością danej siatki w metrach. Proporcje koron są interpretacją artystyczną.
 
 ## Wczytywanie
 
@@ -29,4 +46,4 @@ Przy generowaniu program sprawdza poprawność indeksów, wykorzystanie wszystki
 
 Pierwszy zrzut z UE pokazał ostre trójkątne cienie na koronach. Każde drzewo liściaste składa się teraz z 10 konarów i 150 zachodzących na siebie grup liści. Parametry ich nachylenia, zasięgu, barwy i grubości określa funkcja `broadleaf`. Po zmianie powtórzono kontrolę i render w Blenderze. Porównanie SHA-256 pozostałych siedmiu modeli potwierdziło, że ich dane się nie zmieniły.
 
-Modele są uproszczone z myślą o kamerze strategicznej. Brakuje animacji wiatru, poziomów szczegółowości, UV oraz indywidualnych siatek kolizji. Przy niskiej kamerze zauważalne są płaskie liście palm i uproszczona kora. Koszt renderowania zależy od liczby wystąpień i sposobu grupowania w silniku.
+Po dodaniu czterech modeli powtórzono kontrolę geometrii i test SHA-256. W Blenderze 5.2.5 zaimportowano i wyrenderowano cztery nowe modele. Każdy z nich ma maksymalne Z równe 10 m. Nie ma poziomów szczegółowości, UV ani indywidualnych siatek kolizji. Przy niskiej kamerze zauważalne są płaskie liście palm i uproszczona kora. Koszt renderowania zależy od liczby wystąpień i sposobu grupowania w silniku.
