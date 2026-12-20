@@ -49,6 +49,7 @@ void AEdenCamera::BeginPlay()
     };
     OpeningEye=Point(TEXT("eye"));
     OpeningTarget=Point(TEXT("target"));
+    InitHand();
     View(4);
     if (auto* PC=Cast<APlayerController>(GetController()))
         PC->SetInputMode(FInputModeGameOnly());
@@ -56,6 +57,8 @@ void AEdenCamera::BeginPlay()
 
 void AEdenCamera::View(int32 Index)
 {
+    Release(false,true);
+    Offset=FVector2D::ZeroVector;
     struct FView { double X,Y,Distance,Yaw,Pitch; };
     static const FView Views[]={
         {1805,2525,501,74,19}, {1780,2685,83,56,22},
@@ -114,6 +117,7 @@ void AEdenCamera::Tick(float Seconds)
     Super::Tick(Seconds);
     APlayerController* PC=Cast<APlayerController>(GetController());
     if (!Island || !PC) return;
+    SyncBodies();
     if (bTour) { Tour(Seconds); return; }
     if (bCheckInput)
     {
@@ -137,22 +141,11 @@ void AEdenCamera::Tick(float Seconds)
     if (PC->WasInputKeyJustPressed(EKeys::BackSpace)) Restore();
     if (PC->WasInputKeyJustPressed(EKeys::H))
     {
-        if (Held!=INDEX_NONE) MoveHeld(true);
+        Release(false,true);
+        Offset=FVector2D::ZeroVector;
         bHand=!bHand;
     }
-    if (PC->WasInputKeyJustPressed(EKeys::Five))
-    {
-        for (const auto& Item:Island->Items)
-        {
-            if (!Item.bLoose || Item.Bounds.GetCenter().Z<Island->Grid.Sea*100) continue;
-            const FVector P=Item.Bounds.GetCenter();
-            Focus=DesiredFocus=FIslandGrid::SourceXY(P);
-            Arm=DesiredArm=23;
-            Tilt=DesiredTilt=49;
-            bHand=true;
-            break;
-        }
-    }
+    if (PC->WasInputKeyJustPressed(EKeys::Five)) HandView();
     const double Speed=FMath::Clamp(Arm*.75,7.,680.)*Seconds*(1+Key(EKeys::LeftShift)*1.8);
     float DX,DY;
     PC->GetInputMouseDelta(DX,DY);
@@ -170,22 +163,25 @@ void AEdenCamera::Tick(float Seconds)
     }
     DesiredTilt=FMath::Clamp(DesiredTilt+Seconds*45*(Key(EKeys::R)-Key(EKeys::F)),7.,85.);
     double Wheel=PC->GetInputAnalogKeyState(EKeys::MouseWheelAxis);
+    if (Held!=INDEX_NONE)
+    {
+        CarryHeight=FMath::Clamp(CarryHeight+Wheel*.55,.2,8.);
+        Wheel=0;
+    }
     DesiredArm=FMath::Clamp(DesiredArm*FMath::Exp(-Wheel*.19+Seconds*(Key(EKeys::PageDown)-Key(EKeys::PageUp))),4.,2700.);
     DesiredFocus.X=FMath::Clamp(DesiredFocus.X,900.,3580.);
     DesiredFocus.Y=FMath::Clamp(DesiredFocus.Y,1380.,3900.);
     UpdatePose(Seconds);
     if (bHand)
     {
-        int32 Pick=Held==INDEX_NONE ? Nearest() : Held;
-        if (Pick!=INDEX_NONE)
-        {
-            if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)) Held=Pick;
-            if (Held!=INDEX_NONE) MoveHeld(!PC->IsInputKeyDown(EKeys::LeftMouseButton));
-            const FBox& Box=Island->Items[Pick].Bounds;
-            DrawDebugBox(GetWorld(),Box.GetCenter(),Box.GetExtent(),Held==INDEX_NONE ? FColor::Yellow : FColor::Green);
-        }
-        DrawDebugSphere(GetWorld(),Island->Grid.World(Focus.X,Focus.Y,
-            Island->Grid.Ground(Focus.X,Focus.Y)+.4),35,12,FColor::White);
+        const double Scale=FMath::Clamp(Arm*.00115,.01,.055);
+        const FVector2D Delta=Key(EKeys::RightMouseButton) || Key(EKeys::MiddleMouseButton)
+            ? FVector2D::ZeroVector : (Right*DX+Forward*DY)*Scale;
+        if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)) Grab(Nearest());
+        Aim(Seconds,Delta);
+        if (PC->WasInputKeyJustPressed(EKeys::SpaceBar)) Release(true);
+        else if (!Key(EKeys::LeftMouseButton)) Release();
+        DrawHand();
     }
 }
 
@@ -210,12 +206,12 @@ void AEdenCamera::Tour(float Seconds)
     }
     if (Age>=30 && Samples.Num()>0)
     {
+        if (!CheckHand(Seconds)) return;
         Samples.Sort();
         auto* Viewport=GetWorld()->GetGameViewport()->Viewport;
         UE_LOG(LogTemp,Display,TEXT("EDEN_TOUR %dx%d N=%d median=%.2fms p95=%.2fms clearance=%.2fm"),
             Viewport->GetSizeXY().X,Viewport->GetSizeXY().Y,Samples.Num(),Samples[Samples.Num()/2],
             Samples[Samples.Num()*95/100],MinClearance);
-        CheckHand();
         bTour=false;
         bCheckInput=true;
         Age=0;
@@ -240,79 +236,4 @@ double AEdenCamera::LiftAt(FVector Position) const
         Extra=FMath::Max(Extra,(Box.Max.Z+80-Position.Z)*Weight*.01);
     }
     return Extra;
-}
-
-int32 AEdenCamera::Nearest() const
-{
-    FVector Point=Island->Grid.World(Focus.X,Focus.Y,0);
-    int32 Best=INDEX_NONE;
-    double Distance=500.*500.;
-    for (int32 I=0; I<Island->Items.Num(); ++I)
-    {
-        const auto& Item=Island->Items[I];
-        if (!Item.bLoose) continue;
-        double D=FVector::DistSquared2D(Point,Item.Bounds.GetCenter());
-        if (D<Distance) { Best=I; Distance=D; }
-    }
-    return Best;
-}
-
-static bool PlaceItem(FSceneItem& Item,const FTransform& Pose)
-{
-    if (!Item.Group.IsValid() || !Item.Group->UpdateInstanceTransform(Item.Index,Pose,false,true,true)) return false;
-    Item.Bounds=Item.Group->GetStaticMesh()->GetBoundingBox().TransformBy(Pose.ToMatrixWithScale());
-    return true;
-}
-
-void AEdenCamera::MoveHeld(bool bDrop)
-{
-    auto& Item=Island->Items[Held];
-    const auto& Grid=Island->Grid;
-    double Floor=Grid.Ground(Focus.X,Focus.Y);
-    FTransform Pose=Item.Original;
-    if (!bDrop || Floor>Grid.Sea)
-    {
-        Pose.SetTranslation(FVector::ZeroVector);
-        auto Bounds=Item.Group->GetStaticMesh()->GetBoundingBox().TransformBy(Pose.ToMatrixWithScale());
-        FVector Base=Bounds.GetCenter();
-        Base.Z=Bounds.Min.Z;
-        Pose.SetTranslation(Grid.World(Focus.X,Focus.Y,FMath::Max(double(Grid.Sea),Floor)+(bDrop ? 0. : 3.))-Base);
-    }
-    PlaceItem(Item,Pose);
-    if (bDrop) Held=INDEX_NONE;
-}
-
-void AEdenCamera::Restore()
-{
-    Held=INDEX_NONE;
-    for (auto& Item:Island->Items) if (Item.bLoose) PlaceItem(Item,Item.Original);
-}
-
-void AEdenCamera::CheckHand()
-{
-    bool Passed=false;
-    for (auto& Item:Island->Items)
-    {
-        if (!Item.bLoose) continue;
-        FVector P=Item.Bounds.GetCenter();
-        Focus=FIslandGrid::SourceXY(P);
-        if (Island->Grid.Ground(Focus.X+2,Focus.Y)<=Island->Grid.Sea) continue;
-        const bool Clear=P.Z+LiftAt(P)*100>Item.Bounds.Max.Z;
-        Held=Nearest();
-        if (Held==INDEX_NONE) continue;
-        auto& Pick=Island->Items[Held];
-        Focus.X+=2;
-        MoveHeld(false);
-        double Z=Pick.Bounds.Min.Z;
-        MoveHeld(true);
-        FTransform Actual;
-        bool Moved=Pick.Group->GetInstanceTransform(Pick.Index,Actual) && !Actual.Equals(Pick.Original)
-            && FMath::Abs(Z-Pick.Bounds.Min.Z-300)<.1;
-        Restore();
-        const bool Reset=Pick.Group->GetInstanceTransform(Pick.Index,Actual) && Actual.Equals(Pick.Original,.1);
-        UE_LOG(LogTemp,Display,TEXT("EDEN_CHECK clear=%d moved=%d reset=%d"),Clear,Moved,Reset);
-        Passed=Clear && Moved && Reset;
-        break;
-    }
-    UE_LOG(LogTemp,Display,TEXT("EDEN_HAND_COLLISION %s"),Passed ? TEXT("PASS") : TEXT("FAIL"));
 }

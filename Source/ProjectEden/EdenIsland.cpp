@@ -159,8 +159,16 @@ void AEdenIsland::Surface(bool bWater)
     auto* Mesh=NewObject<UProceduralMeshComponent>(this,NAME_None,RF_Transient|RF_DuplicateTransient);
     Mesh->SetupAttachment(RootComponent);
     Mesh->SetCastShadow(!bWater);
-    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Mesh->CreateMeshSection(0,P,Tri,N,UV,Colors,{},false);
+    const bool bSolid=!bWater && GetWorld()->IsGameWorld();
+    Mesh->SetCollisionEnabled(bSolid ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+    if (bSolid)
+    {
+        Mesh->bUseComplexAsSimpleCollision=true;
+        Mesh->SetCollisionObjectType(ECC_WorldStatic);
+        Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+        Mesh->SetCollisionResponseToChannel(ECC_PhysicsBody,ECR_Block);
+    }
+    Mesh->CreateMeshSection(0,P,Tri,N,UV,Colors,{},bSolid);
     Mesh->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,bWater ?
         TEXT("/Game/Generated/M_Lagoon.M_Lagoon") : TEXT("/Game/Generated/M_Highlands.M_Highlands")));
     Mesh->RegisterComponent();

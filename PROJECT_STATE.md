@@ -1,6 +1,6 @@
-# Project Eden · 0.1.2 · The First Island
+# Project Eden · 0.2.0 · The First Island
 
-Stan z 20 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/Dletkiewicz/project-eden), main, poprzedni tag v0.1.1. Punkt odniesienia BW-Light-Tools 0.4.0, HEAD 1554891. Następna sesja powinna zacząć od git status i git log -1 oraz [listy priorytetów](ROADMAP.md).
+Stan z 20 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/Dletkiewicz/project-eden), main, poprzedni tag v0.1.2. Punkt odniesienia BW-Light-Tools 0.4.0, HEAD 1554891. Następna sesja powinna zacząć od git status i git log -1 oraz [listy priorytetów](ROADMAP.md).
 
 ## Start na tym komputerze
 
@@ -8,7 +8,14 @@ Stan z 20 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/
 - Edytor UE 5.9.0 otwiera ProjectEden.uproject, mapa /Game/Generated/FirstIsland. Po Play użyj 1–4, WASD, Q/E, R/F i kółka. [Sterowanie](README.md) i [odtwarzanie po sklonowaniu](Docs/Build.md).
 - Dane z gry pozostają na dysku lokalnym. Oryginał, Light i zapisy nie są celami zapisu. BW-Light-Tools pozostał czysty. Kod jest niezależny od OpenBlack. Zależności i wersje podano w Docs/Formats.md oraz Docs/Build.md.
 
-## 0.1.2 · Pierwsza lokacja
+## 0.2.0 · Fizyka dłoni
+
+- EdenHand.cpp steruje chwytem, rzutem i synchronizacją z Chaos. Scenery.cpp dodaje obwiednie wybranych przeszkód. EdenIsland.cpp włącza kolizję powierzchni lądu podczas gry. Powrót do stanu początkowego przez Backspace, bez zapisów na dysku.
+- Próba ręczna w [README](README.md). HandCheck.cpp wykonuje test rozłożony na kolejne klatki w ramach Tour. Na czas kompilacji i testów używaj jednego procesu UE naraz przy małej ilości wolnej pamięci.
+
+Testy 0.2.0 zakończone. 27/27 testów Pythona, kompilacja edytora, podgląd mapy, UnrealEditor -game oraz pakiet Win64 Development 1920 × 1080. W Tour wykryto 50 ciał i 246 obwiedni przeszkód. W próbie rzutu do przodu głaz wzniósł się o 2,21 m, wylądował i po 3 s przemieścił się o 27,25 m w poziomie. Testy obejmują kontakt z terenem, gest, reset po umieszczeniu w wodzie oraz przywrócenie transformacji. W oknie gry sprawdzono 5, przeciąganie LPM i Backspace. Brak osobnego testu uderzenia w budynek. Zrzuty HandGrip.png i HandThrow.png oraz logi są w Saved/Milestone-0.2.0.
+
+## Archiwum 0.1.2 · Pierwsza lokacja
 
 - Zakres obejmuje wyłącznie korektę Land1. Widok początkowy i klawisz 6 odtwarzają demonstrację Drag ze skryptu samouczka. Narzędzie Tools/land1.py wyodrębnia pozycję i cel kamery do Content/Local/Opening.json. Oba punkty znajdują się wewnątrz początkowej strefy. Usunięto lustrzane odbicie świata.
 - Oryginalne 14 kafli podłoża, 16 typów drzew i 9 tekstur koron zastąpiły proceduralne odpowiedniki. Obiekty pochodzą z tego samego Land1. Po aktualizacji starszej kopii wykonaj Prepare i Package. Patrz [weryfikacja](Docs/Fidelity.md) i [drzewa](Docs/Trees.md).

@@ -1,5 +1,11 @@
 # Historia zmian
 
+## 0.2.0 · 2026-12-20 · Fizyka dłoni
+
+- Włączono symulację Chaos dla chwytanych głazów i zabawek, grawitację, kolizje i obrót podczas lotu.
+- Dodano sterowanie wysokością, rzut gestem, rzut spacją, podgląd toru i przywracanie przedmiotów po kontakcie z wodą.
+- Rozszerzono Tour o próbę upuszczenia, lotu, kontaktu z podłożem, gestu i resetu.
+
 ## 0.1.2 · 2026-12-20 · Pierwsza lokacja
 
 - Przywrócono widok nauki przesuwania kamery na podstawie skryptu Drag. Sprawdzono go względem granic strefy początkowej i skorygowano orientację osi dla świata, sterowania i obiektów.

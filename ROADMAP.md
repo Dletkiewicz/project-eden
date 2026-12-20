@@ -19,7 +19,11 @@
 
 ## 0.2.0 · Pierwsza interakcja
 
-- Wybieranie obiektów, dłoń, chwyt, rzut i konsekwencje kontaktu z ziemią i wodą. Test na prostych bryłach Chaos.
+- Chwyt i rzut głazami oraz zabawkami z użyciem sfer Chaos, kontakt z terenem i reset w wodzie.
+
+## Kolejne prace nad interakcją
+
+- Dokładniejsze bryły zabawek i skał, reakcje na zderzenia, wypór oraz model dłoni.
 - Oddzielić dane symulacji, polecenia gracza i odtwarzalny zapis Eden. Zweryfikować cykl zapis–odczyt.
 
 ## Następne etapy

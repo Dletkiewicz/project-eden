@@ -1,4 +1,6 @@
 #include "EdenIsland.h"
+#include "Components/BoxComponent.h"
+#include "Engine/World.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "StaticMeshAttributes.h"
@@ -115,7 +117,7 @@ void AEdenIsland::Scenery()
         if (Height<=0) { UE_LOG(LogTemp,Error,TEXT("Unsupported tree %d"),Type); continue; }
         Place(Kind,V[0]->AsNumber(),V[1]->AsNumber(),V[2]->AsNumber(),V[3]->AsNumber()*10./Height);
     }
-    int32 Total=0, Count=0;
+    int32 Total=0, Count=0, Blockers=0;
     for (auto Set:{Props,Flora})
     for (const auto& Item:Set->GetArrayField(TEXT("meshes")))
     {
@@ -130,6 +132,10 @@ void AEdenIsland::Scenery()
         Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Group->SetStaticMesh(Model);
         const bool bLoose=Name.Contains(TEXT("BOULDER")) || Name.Contains(TEXT("TOY_"));
+        const bool bSolid=GetWorld()->IsGameWorld() && !bLoose && Set==Props &&
+            (Name.StartsWith(TEXT("MSH_B_")) || Name.Contains(TEXT("ROCK")) || Name.Contains(TEXT("PILAR"))) &&
+            !Name.Contains(TEXT("GATE")) && !Name.Contains(TEXT("ENTRANCE")) &&
+            !Name.Contains(TEXT("GRAVEYARD")) && !Name.Contains(TEXT("STORAGE_PIT"));
         for (int32 I=0; I<Transforms->Num(); ++I)
         {
             FSceneItem& Entry=Items.AddDefaulted_GetRef();
@@ -138,11 +144,29 @@ void AEdenIsland::Scenery()
             Entry.Original=(*Transforms)[I];
             Entry.Bounds=Model->GetBoundingBox().TransformBy(Entry.Original.ToMatrixWithScale());
             Entry.bLoose=bLoose;
+            if (bSolid)
+            {
+                // Keep the box aligned with the mesh, especially for diagonal fences.
+                const FBox Local=Model->GetBoundingBox();
+                auto* Box=NewObject<UBoxComponent>(this,NAME_None,RF_Transient|RF_DuplicateTransient);
+                Box->SetupAttachment(RootComponent);
+                Box->InitBoxExtent(Local.GetExtent().ComponentMax(FVector(5.)));
+                Box->SetRelativeTransform(FTransform(Entry.Original.GetRotation(),
+                    Entry.Original.TransformPosition(Local.GetCenter()),Entry.Original.GetScale3D()));
+                Box->SetHiddenInGame(true);
+                Box->SetGenerateOverlapEvents(false);
+                Box->SetCollisionObjectType(ECC_WorldStatic);
+                Box->SetCollisionResponseToAllChannels(ECR_Ignore);
+                Box->SetCollisionResponseToChannel(ECC_PhysicsBody,ECR_Block);
+                Box->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+                Box->RegisterComponent();
+                ++Blockers;
+            }
         }
         Group->AddInstances(*Transforms,false,false,false);
         Group->RegisterComponent();
         Total+=Transforms->Num();
         ++Count;
     }
-    UE_LOG(LogTemp,Display,TEXT("EDEN_SCENERY %d batches, %d instances"),Count,Total);
+    UE_LOG(LogTemp,Display,TEXT("EDEN_SCENERY %d batches, %d instances, %d blockers"),Count,Total,Blockers);
 }
