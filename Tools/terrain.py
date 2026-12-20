@@ -22,7 +22,7 @@ LAYERS = (GRASS, GRASS, ROCK, ROCK, ROCK, GRASS, SAND, DIRT,
           GRASS, DIRT, GRASS, DIRT, ROCK, ROCK)
 
 
-def decode(data):
+def decode(data, source=None):
     """Return a sparse grid indexed in absolute source cell coordinates."""
     if len(data) < 1052:
         raise ValueError("Truncated LND header")
@@ -50,6 +50,10 @@ def decode(data):
     if end > len(data):
         raise ValueError("Incomplete LND payload")
 
+    if source is not None:
+        source["tiles"] = [data[offset+2:offset+tile]
+                           for offset in range(tables+regions*region, noise, tile)]
+        source["nodes"] = {}
     cells = {}
     for i in range(count):
         base = start + i * block
@@ -71,6 +75,12 @@ def decode(data):
                 a, b, ratio = struct.unpack_from("<III", data, entry)
                 if max(a, b) >= tiles or ratio > 255:
                     raise ValueError("Invalid surface blend")
+                if source is not None:
+                    slot = tables + country*region + 4 + 12*((level+jitter) % 256)
+                    first, second, blend = struct.unpack_from("<III", data, slot)
+                    if max(first, second) >= tiles or blend > 255:
+                        raise ValueError("Invalid source blend")
+                    source["nodes"][x, y] = (first, second, blend, flags >> 7)
                 cells[x, y] = (level, flags, LAYERS[a], LAYERS[b], ratio)
     stats = dict(blocks=count, thumbnails=thumbnails, countries=regions, tiles=tiles,
                  unparsed_tail_bytes=len(data) - end)
@@ -133,7 +143,7 @@ def convert(data):
                   source_cells=len(cells), source_water_flags=dict(water),
                   land_dominant={name: dominant[i] for i, name in enumerate(("grass", "dirt", "sand", "rock"))},
                   split_one=sum(splits), output_sha256=hashlib.sha256(output).hexdigest(),
-                  unsupported=["legacy textures and lighting", "unparsed LND trailer"])
+                  unsupported=["legacy lighting", "unparsed LND trailer"])
     return output, report
 
 

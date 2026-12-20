@@ -1,5 +1,6 @@
 #include "EdenCamera.h"
 #include "EdenIsland.h"
+#include "Serialization/JsonSerializer.h"
 #include "Camera/CameraComponent.h"
 #include "EngineUtils.h"
 #include "Engine/GameViewportClient.h"
@@ -19,7 +20,11 @@ AEdenCamera::AEdenCamera()
     PrimaryActorTick.bCanEverTick=true;
     auto* Camera=CreateDefaultSubobject<UCameraComponent>(TEXT("Orbit"));
     RootComponent=Camera;
-    Camera->FieldOfView=69;
+    // Keep the vertical extent of a 70-degree 4:3 view on widescreen displays.
+    Camera->AspectRatio=4.f/3.f;
+    Camera->FieldOfView=70;
+    Camera->bOverrideAspectRatioAxisConstraint=true;
+    Camera->AspectRatioAxisConstraint=AspectRatio_MaintainYFOV;
 }
 
 void AEdenCamera::BeginPlay()
@@ -28,7 +33,23 @@ void AEdenCamera::BeginPlay()
     for (TActorIterator<AEdenIsland> It(GetWorld()); It; ++It) { Island=*It; break; }
     if (!Island) Island=GetWorld()->SpawnActor<AEdenIsland>();
     bTour=FParse::Param(FCommandLine::Get(),TEXT("EdenTour"));
-    View(bTour ? 0 : 4);
+    FString Text;
+    TSharedPtr<FJsonObject> ShotData;
+    if (!FFileHelper::LoadFileToString(Text,*(FPaths::ProjectContentDir()/TEXT("Local/Opening.json"))) ||
+        !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text),ShotData) || !ShotData)
+    {
+        UE_LOG(LogTemp,Error,TEXT("Missing tutorial shot. Run Tools/land1.py"));
+        View(0);
+        return;
+    }
+    auto Point=[&](const TCHAR* Name)
+    {
+        const auto& V=ShotData->GetArrayField(Name);
+        return FVector(V[0]->AsNumber(),V[1]->AsNumber(),V[2]->AsNumber());
+    };
+    OpeningEye=Point(TEXT("eye"));
+    OpeningTarget=Point(TEXT("target"));
+    View(4);
     if (auto* PC=Cast<APlayerController>(GetController()))
         PC->SetInputMode(FInputModeGameOnly());
 }
@@ -38,15 +59,35 @@ void AEdenCamera::View(int32 Index)
     struct FView { double X,Y,Distance,Yaw,Pitch; };
     static const FView Views[]={
         {1805,2525,501,74,19}, {1780,2685,83,56,22},
-        {2170,2540,2630,86,67}, {1700,2290,241,30,8}, {1441.56,2081.76,120,112.49,12.8571}
+        {2170,2540,2630,86,67}, {1700,2290,241,30,8}
     };
-    const FView& V=Views[Index];
+    FView V;
+    TargetHeight=1.8;
+    if (Index==4)
+    {
+        FVector Look=OpeningTarget-OpeningEye;
+        V={OpeningTarget.X,OpeningTarget.Y,Look.Size(),Look.Rotation().Yaw,-Look.Rotation().Pitch};
+        TargetHeight=OpeningTarget.Z-FMath::Max(Island->Grid.Sea,Island->Grid.Ground(V.X,V.Y));
+    }
+    else V=Views[Index];
     Focus=DesiredFocus=FVector2D(V.X,V.Y);
     Arm=DesiredArm=V.Distance;
     Azimuth=DesiredAzimuth=V.Yaw;
     Tilt=DesiredTilt=V.Pitch;
     Lift=0;
     UpdatePose(0);
+    if (Index==4 && !bOpeningChecked)
+    {
+        const auto& G=Island->Grid;
+        FVector Expected=G.World(OpeningEye.X,OpeningEye.Y,OpeningEye.Z);
+        FVector Aim=G.World(OpeningTarget.X,OpeningTarget.Y,OpeningTarget.Z);
+        double Error=FVector::Distance(GetActorLocation(),Expected);
+        bool Facing=GetActorForwardVector().Dot((Aim-Expected).GetSafeNormal())>.999999;
+        bool Right=GetActorRightVector().X>0;
+        UE_LOG(LogTemp,Display,TEXT("EDEN_OPENING %s errorCm=%.4f yaw=%.4f pitch=%.4f"),
+            Error<.01 && Facing && Right ? TEXT("PASS") : TEXT("FAIL"),Error,GetActorRotation().Yaw,GetActorRotation().Pitch);
+        bOpeningChecked=true;
+    }
 }
 
 void AEdenCamera::UpdatePose(float Seconds)
@@ -58,14 +99,14 @@ void AEdenCamera::UpdatePose(float Seconds)
     Azimuth+=(DesiredAzimuth-Azimuth)*Blend;
     const auto& Grid=Island->Grid;
     FRotator Rotation(-Tilt,Azimuth,0);
-    FVector Target(Focus.X,Focus.Y,FMath::Max(Grid.Sea,Grid.Ground(Focus.X,Focus.Y))+1.8);
+    FVector Target(Focus.X,Focus.Y,FMath::Max(Grid.Sea,Grid.Ground(Focus.X,Focus.Y))+TargetHeight);
     FVector Eye=Target-Rotation.Vector()*Arm;
     const double Floor=FMath::Max(Grid.Sea,Grid.Ground(Eye.X,Eye.Y));
     Eye.Z=FMath::Max(Eye.Z,Floor+2.6);
     Lift=FMath::Max(LiftAt(Grid.World(Eye.X,Eye.Y,Eye.Z)),Lift*(1-Blend));
     Eye.Z+=Lift;
     MinClearance=FMath::Min(MinClearance,Eye.Z-Floor);
-    SetActorLocationAndRotation(Grid.World(Eye.X,Eye.Y,Eye.Z),(Target-Eye).Rotation());
+    SetActorLocationAndRotation(Grid.World(Eye.X,Eye.Y,Eye.Z),(Grid.World(Target.X,Target.Y,Target.Z)-Grid.World(Eye.X,Eye.Y,Eye.Z)).Rotation());
 }
 
 void AEdenCamera::Tick(float Seconds)
@@ -79,7 +120,7 @@ void AEdenCamera::Tick(float Seconds)
         Age+=Seconds;
         if (Age>=1.f)
         {
-            const bool Passed=Focus.Y>2530 && Arm<470 && Azimuth>80 && Tilt>21 && MinClearance>=2.59;
+            const bool Passed=Focus.Y>2530 && Arm<470 && Azimuth<68 && Tilt>21 && MinClearance>=2.59;
             UE_LOG(LogTemp,Display,TEXT("EDEN_CONTROLS %s focus=%.1f,%.1f arm=%.1f yaw=%.1f tilt=%.1f"),
                 Passed ? TEXT("PASS") : TEXT("FAIL"),Focus.X,Focus.Y,Arm,Azimuth,Tilt);
             FPlatformMisc::RequestExit(false);
@@ -105,7 +146,7 @@ void AEdenCamera::Tick(float Seconds)
         {
             if (!Item.bLoose || Item.Bounds.GetCenter().Z<Island->Grid.Sea*100) continue;
             const FVector P=Item.Bounds.GetCenter();
-            Focus=DesiredFocus=FVector2D(P.X*.01+2000,P.Y*.01+2600);
+            Focus=DesiredFocus=FIslandGrid::SourceXY(P);
             Arm=DesiredArm=23;
             Tilt=DesiredTilt=49;
             bHand=true;
@@ -117,14 +158,14 @@ void AEdenCamera::Tick(float Seconds)
     PC->GetInputMouseDelta(DX,DY);
     FVector2D Forward(1,0);
     Forward=Forward.GetRotated(Azimuth);
-    const FVector2D Right(-Forward.Y,Forward.X);
+    const FVector2D Right(Forward.Y,-Forward.X);
     DesiredFocus+=Speed*(Forward*(Key(EKeys::W)-Key(EKeys::S))+Right*(Key(EKeys::D)-Key(EKeys::A)));
     if (Key(EKeys::MiddleMouseButton))
         DesiredFocus-=(Right*DX+Forward*DY)*Arm*.00125;
-    DesiredAzimuth+=Seconds*78*(Key(EKeys::E)-Key(EKeys::Q));
+    DesiredAzimuth-=Seconds*78*(Key(EKeys::E)-Key(EKeys::Q));
     if (Key(EKeys::RightMouseButton))
     {
-        DesiredAzimuth+=DX*.24;
+        DesiredAzimuth-=DX*.24;
         DesiredTilt-=DY*.2;
     }
     DesiredTilt=FMath::Clamp(DesiredTilt+Seconds*45*(Key(EKeys::R)-Key(EKeys::F)),7.,85.);
@@ -153,11 +194,12 @@ void AEdenCamera::Tour(float Seconds)
     Age+=Seconds;
     if (Shot<5 && Age>7+Shot*3)
     {
-        FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Eden%d.png"),Shot),false,false);
-        UE_LOG(LogTemp,Display,TEXT("EDEN_SHOT %d %s"),Shot,*GetActorLocation().ToString());
+        const int32 Preset=(Shot+4)%5;
+        FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Eden%d.png"),Preset),false,false);
+        UE_LOG(LogTemp,Display,TEXT("EDEN_SHOT %d %s"),Preset,*GetActorLocation().ToString());
         ++Shot;
     }
-    if (Shot>0 && Shot<5 && Age>5+Shot*3) View(Shot);
+    if (Shot>0 && Shot<5 && Age>5+Shot*3) View(Shot-1);
     if (Age>20 && Age<30)
     {
         DesiredAzimuth+=Seconds*28;
@@ -253,7 +295,7 @@ void AEdenCamera::CheckHand()
     {
         if (!Item.bLoose) continue;
         FVector P=Item.Bounds.GetCenter();
-        Focus=FVector2D(P.X*.01+2000,P.Y*.01+2600);
+        Focus=FIslandGrid::SourceXY(P);
         if (Island->Grid.Ground(Focus.X+2,Focus.Y)<=Island->Grid.Sea) continue;
         const bool Clear=P.Z+LiftAt(P)*100>Item.Bounds.Max.Z;
         Held=Nearest();

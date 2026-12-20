@@ -11,8 +11,6 @@ Blender 5.2.5 LTS uruchamia skrypty w tle. Działa walidacja przez bpy i render 
 | Źródło lokalne | Użycie |
 |---|---|
 | `C:\Games\Black and White Complete Collection` | Zgodna rewizja gry, odczyt danych. Parametr `-Game`. |
-| `C:\Games\BW-Light-Tools\Terrain\Detail.png` | Własny atlas detali z [Light 0.4.0](https://github.com/Dletkiewicz/black-and-white-light/tree/1554891/Terrain). Zmienna EDEN_LIGHT_TOOLS wskazuje katalog repozytorium Light. |
-| `C:\GameDev\Assets\VisualToolkit\ambientCG\Rock030\Rock030_1K-JPG_Color.jpg` | [ambientCG Rock 030](https://ambientcg.com/view?id=Rock030), [CC0](https://docs.ambientcg.com/license/). Wariant 1K JPG, kanał koloru skał. Zmienna EDEN_ROCK wskazuje plik. |
 
 UE_59_ROOT lub parametr -EngineRoot wskazuje katalog UE_5.9 nad Engine. Domyślnie używany jest wpis użytkownika Unreal Engine Builds 5.9, następnie katalog Epic Games pod profilem użytkownika. Skrypt przetestowano z PowerShell 7 w ścieżce projektu bez spacji. Python zewnętrzny wymaga wersji 3.12+ i biblioteki standardowej.
 

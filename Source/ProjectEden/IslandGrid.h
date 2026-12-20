@@ -6,7 +6,11 @@ struct FIslandGrid
 {
     static FVector World(double X, double Y, double Z)
     {
-        return FVector(X - 2000, Y - 2600, Z) * 100;
+        return FVector(X - 2000, 2600 - Y, Z) * 100;
+    }
+    static FVector2D SourceXY(FVector P)
+    {
+        return FVector2D(P.X*.01+2000,2600-P.Y*.01);
     }
     bool Read();
     float Ground(double X, double Y) const;

@@ -1,5 +1,10 @@
 # Historia zmian
 
+## 0.1.2 · 2026-12-20 · Pierwsza lokacja
+
+- Przywrócono widok nauki przesuwania kamery na podstawie skryptu Drag. Sprawdzono go względem granic strefy początkowej i skorygowano orientację osi dla świata, sterowania i obiektów.
+- Przywrócono źródłowe modele i tekstury roślin oraz podłoże z kafli Land1. Widok otwarcia jest pierwszym kadrem testu Win64.
+
 ## 0.1.1 · 2026-12-20 · Land1
 
 - Dodano niezależny audyt LND i rozmieszczenia oraz powrót do celu kamery samouczka. Usunięto losowe pozycje scenerii.

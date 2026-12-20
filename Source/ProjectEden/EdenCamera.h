@@ -30,7 +30,8 @@ private:
     double LiftAt(FVector Position) const;
     int32 Held=INDEX_NONE;
     bool bHand=false;
-    double Lift=0;
+    double Lift=0, TargetHeight=1.8;
+    FVector OpeningEye, OpeningTarget;
     void Tour(float Seconds);
 
     UPROPERTY()
@@ -39,7 +40,7 @@ private:
     double Arm=0, DesiredArm=0, Azimuth=0, DesiredAzimuth=0, Tilt=0, DesiredTilt=0;
     float Age=0;
     int32 Shot=0;
-    bool bTour=false;
+    bool bTour=false, bOpeningChecked=false;
     bool bCheckInput=false;
     TArray<float> Samples;
     double MinClearance=1.e6;

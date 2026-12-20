@@ -17,7 +17,11 @@ Każdy z 100 bloków po 2520 bajtów zaczyna się od siatki 17 × 17 rekordów p
 
 Krok poziomy wynosi 10 m, pionowy 0,67 m. Poziom oceanu 1,15 m dobraliśmy do obserwacji w Land1. Wszystkie 5041 próbek oznaczonych jako woda leży na poziomie 0 lub 0,67 m. Wszystkie 1470 próbek brzegu leży na 1,34 m. Pozostałe 19 089 próbek źródłowych leży wyżej. To przybliżenie płaszczyzną, bez rekonstrukcji przezroczystości oryginału.
 
-## Materiały
+## Kolor terenu od 0.1.2
+
+Tools/land1.py eksportuje wszystkie 14 kafli RGB555 oraz mapę par materiałów, współczynników i przekątnych. Odczyt w shaderze wykorzystuje źródłowe Z,X na blok 160 m i interpolację barycentryczną. Suma poziomu i szumu jest liczona modulo 256. Udział drugiego kafla wynosi współczynnik podzielony przez 255. Odniesienie stanowi [shader OpenBlack](https://github.com/openblack/openblack/blob/744c0feb/assets/shaders/terrain.slang). Oświetlenie i woda pozostają w implementacji Eden.
+
+## Materiały pomocnicze EDN1
 
 Po blokach znajduje się 10 tablic regionów po 3076 bajtów, 14 kafli po 131074 bajty i dwie mapy jednokanałowe po 65 536 bajtów. Pozostałe 1620 bajtów pozostaje bez interpretacji. Z pierwszej mapy pobieramy szum po współrzędnych bezwzględnych modulo 256. Suma wysokości w jednostkach LND i szumu, ograniczona do 255, wybiera z tablicy regionu parę kafli i udział pierwszego. Ograniczenie eliminuje zawijanie do niskich wysokości na szczytach. Kierunek mieszania wynika z ciągłości przedziałów w tabelach Land1 i wymaga jeszcze porównania wizualnego z grą.
 

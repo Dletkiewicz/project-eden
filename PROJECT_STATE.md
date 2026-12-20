@@ -1,6 +1,6 @@
-# Project Eden · 0.1.1 · The First Island
+# Project Eden · 0.1.2 · The First Island
 
-Stan z 20 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/Dletkiewicz/project-eden), main, poprzedni tag v0.1.0. Punkt odniesienia BW-Light-Tools 0.4.0, HEAD 1554891. Następna sesja powinna zacząć od git status i git log -1 oraz [listy priorytetów](ROADMAP.md).
+Stan z 20 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/Dletkiewicz/project-eden), main, poprzedni tag v0.1.1. Punkt odniesienia BW-Light-Tools 0.4.0, HEAD 1554891. Następna sesja powinna zacząć od git status i git log -1 oraz [listy priorytetów](ROADMAP.md).
 
 ## Start na tym komputerze
 
@@ -8,7 +8,15 @@ Stan z 20 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/
 - Edytor UE 5.9.0 otwiera ProjectEden.uproject, mapa /Game/Generated/FirstIsland. Po Play użyj 1–4, WASD, Q/E, R/F i kółka. [Sterowanie](README.md) i [odtwarzanie po sklonowaniu](Docs/Build.md).
 - Dane z gry pozostają na dysku lokalnym. Oryginał, Light i zapisy nie są celami zapisu. BW-Light-Tools pozostał czysty. Kod jest niezależny od OpenBlack. Zależności i wersje podano w Docs/Formats.md oraz Docs/Build.md.
 
-## 0.1.1 · Wierność samouczka
+## 0.1.2 · Pierwsza lokacja
+
+- Zakres obejmuje wyłącznie korektę Land1. Widok początkowy i klawisz 6 odtwarzają demonstrację Drag ze skryptu samouczka. Narzędzie Tools/land1.py wyodrębnia pozycję i cel kamery do Content/Local/Opening.json. Oba punkty znajdują się wewnątrz początkowej strefy. Usunięto lustrzane odbicie świata.
+- Oryginalne 14 kafli podłoża, 16 typów drzew i 9 tekstur koron zastąpiły proceduralne odpowiedniki. Obiekty pochodzą z tego samego Land1. Po aktualizacji starszej kopii wykonaj Prepare i Package. Patrz [weryfikacja](Docs/Fidelity.md) i [drzewa](Docs/Trees.md).
+- 27 testów Pythona i audyt zgodności przeszły. Pozycja, kierunek i orientacja są testowane przez EDEN_OPENING. Odtwarzamy statyczne otoczenie. Brak rodziny, rekinów i przebiegu sceny. Brak porównania z oryginalnym kadrem z tego samego momentu. Woda, światło, cienie i zakres widzenia w 16:9 są przybliżone.
+
+Edytor i pakiet Win64 Development przeszły kontrolę. W 1920 × 1080 test startu zwrócił błąd położenia 0,0000 cm względem wektora skryptu, yaw −60,1634° i pitch −21,5518°. Ruch i kolizje przeszły test regresji. W Saved/Milestone-0.1.2 jest kadr Eden4.png i wcześniejsza próba BeforeFov.png. Oba obrazy pochodzą z Eden.
+
+## Archiwum 0.1.1 · Wierność samouczka
 
 - Uruchom Play.cmd, klawisz 6 wraca do celu kamery Land1. Klawisz 5 włącza próbę chwytu. Przytrzymaj LPM i przesuń punkt WASD. Backspace odtwarza układ.
 - Import i testy opisuje [raport zgodności](Docs/Fidelity.md). 50 modeli obiektów, 26 kafli atlasu, 354 instancje i 1395 roślin. Usunięto losowe zagęszczanie. Domyślna geometria zachowuje przekątne. Opcja -EdenSmooth zmienia wysokości pośrednie maksymalnie o 35 cm.

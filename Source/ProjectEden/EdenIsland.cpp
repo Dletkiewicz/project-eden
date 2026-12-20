@@ -97,7 +97,7 @@ void AEdenIsland::Surface(bool bWater)
         if (X==Grid.Width+Pad-1 && Pad) U+=30000;
         if (Y==Grid.Height+Pad-1 && Pad) V+=30000;
         P.Add(Grid.World(U,V,bWater ? Grid.Sea : H(X,Y)));
-        N.Add(bWater ? FVector::UpVector : FVector(H(X-1,Y)-H(X+1,Y), H(X,Y-1)-H(X,Y+1),2*Grid.Step).GetSafeNormal());
+        N.Add(bWater ? FVector::UpVector : FVector(H(X-1,Y)-H(X+1,Y), H(X,Y+1)-H(X,Y-1),2*Grid.Step).GetSafeNormal());
         UV.Emplace(U-2000,V-2600);
         if (bWater)
         {
@@ -112,8 +112,8 @@ void AEdenIsland::Surface(bool bWater)
         }
         else Colors.Add(Grid.Layers[I]);
         if (X+1>=Grid.Width+Pad || Y+1>=Grid.Height+Pad) continue;
-        if (bIn && Grid.Splits[I]) Tri.Append({A,C,B, B,C,D});
-        else Tri.Append({A,C,D, A,D,B});
+        if (bIn && Grid.Splits[I]) Tri.Append({A,B,C, B,D,C});
+        else Tri.Append({A,D,C, A,B,D});
     }
     if (!bWater)
     {

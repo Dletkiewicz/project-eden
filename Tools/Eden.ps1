@@ -21,10 +21,10 @@ function Invoke-EdenCommand([string]$Program,[string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "$Program exited with $LASTEXITCODE" }
 }
 function Invoke-EdenImport {
-    foreach ($tool in 'inventory','terrain','props') {
+    foreach ($tool in 'inventory','terrain','land1','props') {
         Invoke-EdenCommand python @("Tools/$tool.py",'--game',$Game)
     }
-    Invoke-EdenCommand python @('Tools/flora.py')
+    Invoke-EdenCommand python @('Tools/trees.py','--game',$Game)
     Invoke-EdenCommand python @('Tools/fidelity.py','--root',$Game)
 }
 function Build-EdenEditor {
@@ -47,7 +47,7 @@ function Test-EdenTour {
     $markers=Select-String -LiteralPath $log -CaseSensitive -Pattern 'EDEN_|Error:|Failed to compile'
     $markers.Line
     if ($process.ExitCode -ne 0 -or !($markers.Line -match 'EDEN_CONTROLS PASS') -or
-        !($markers.Line -match 'EDEN_HAND_COLLISION PASS') -or !($markers.Line -match 'EDEN_TOUR 1920x1080') -or ($markers.Line -match 'Error:|Failed to compile') -or
+        !($markers.Line -match 'EDEN_OPENING PASS') -or !($markers.Line -match 'EDEN_HAND_COLLISION PASS') -or !($markers.Line -match 'EDEN_TOUR 1920x1080') -or ($markers.Line -match 'Error:|Failed to compile') -or
         @($markers.Line -match 'EDEN_SHOT').Count -ne 5) { throw "Check $log" }
     foreach ($index in 0..4) {
         $shot=Get-Item -LiteralPath "$root\Builds\Windows\ProjectEden\Saved\Screenshots\Windows\Eden$index.png"

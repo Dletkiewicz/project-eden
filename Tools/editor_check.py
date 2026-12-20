@@ -9,7 +9,7 @@ if world.get_name() != "FirstIsland":
     raise RuntimeError(f"Unexpected map {world.get_name()}")
 actors = u.get_editor_subsystem(u.EditorActorSubsystem)
 island = next(a for a in actors.get_all_level_actors() if isinstance(a, u.EdenIsland))
-editor.set_level_viewport_camera_info(u.Vector(-26303, 2120, 6137), u.Rotator(roll=0, pitch=-22, yaw=56))
+editor.set_level_viewport_camera_info(u.Vector(-50635.5, 50832, 1393.4), u.Rotator(roll=0, pitch=-21.55185, yaw=-60.1632))
 elapsed = 0.0
 captured = False
 
