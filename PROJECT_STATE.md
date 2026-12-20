@@ -1,0 +1,39 @@
+# Project Eden · 0.1.0 · The First Island
+
+Stan z 20 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/Dletkiewicz/project-eden), main, wersja v0.1.0. Punkt odniesienia BW-Light-Tools 0.4.0, HEAD 1554891. Następna sesja powinna zacząć od git status i git log -1 oraz [listy priorytetów](ROADMAP.md).
+
+## Start na tym komputerze
+
+- Katalog C:\GameDev\Projects\ProjectEden, uruchom Play.cmd. Gotowy pakiet Development to Builds/Windows/ProjectEden.exe. Zachowaj cały folder Windows.
+- Edytor UE 5.9.0 otwiera ProjectEden.uproject, mapa /Game/Generated/FirstIsland. Po Play użyj 1–4, WASD, Q/E, R/F i kółka. [Sterowanie](README.md) i [odtwarzanie po sklonowaniu](Docs/Build.md).
+- Dane z gry pozostają na dysku lokalnym. Oryginał, Light i zapisy nie są celami zapisu. BW-Light-Tools pozostał czysty. Kod jest niezależny od OpenBlack. Zależności i wersje podano w Docs/Formats.md oraz Docs/Build.md.
+
+## Zrealizowane etapy
+
+1. Audyt UE, Visual Studio, SDK, Blendera, narzędzi i integracji. Przegląd Light, porównanie rewizji z GitHub. LFS zainstalowany lokalnie. Sprawdzono reguły ignorowania wyjść i zasobów.
+2. Inwentaryzacja 1009 plików bez błędu odczytu metadanych. Import EDN1 z 100 bloków, 225 × 209 węzłów z uzupełnieniem morza. Krok 10 m, szczyt 166,16 m. Odczyt 40 modeli i 195 instancji, w tym 36 budynków i 2 centra osad. Atlas 22 tekstur. Zachowane 1395 punktów drzew i krzewów. Raporty Saved/Inventory.json, Terrain.json i PropsReport.json.
+3. Scena składa się z dwóch komponentów powierzchni oraz 50 grup z 22 709 instancjami, licząc także proceduralnie dodaną roślinność i skały. Cztery warstwy podłoża, animowany materiał wody, niebo, chmury, słońce i mgła. Kod oraz przepływ danych w [architekturze](Docs/Architecture.md).
+4. Usunięto błędy wejścia Enhanced Input, podglądu bez odświeżania i UVChannelData przy streamingu. Po ocenie zrzutów poprawiono ekspozycję, model koron, atlas budynków, rozmieszczenie głazów, widoczność przy dużej wysokości oraz granice płycizn.
+5. Odtworzono import z osobnej kopii plików z indeksu Git. SHA-256 siatki, obu JSON i TGA zgodne. Po skopiowaniu skompilowanego modułu edytora ponowne wygenerowanie trzech materiałów, trzech tekstur i mapy w tej kopii przeszło poprawnie.
+
+## Wyniki weryfikacji
+
+- 14/14 testów Pythona, bez pominięć. Sprawdzono pliki źródłowe, błędne wejścia, przekątne i wysokości, dekodery, UV oraz geometrię. Dodatkowo Blender CLI sprawdził dziesięć modeli scenerii.
+- Kompilacje ProjectEdenEditor i ProjectEden Win64 Development zakończone powodzeniem. UAT BuildCookRun zakończył archiwizację. Edytor otworzył FirstIsland, test Python potwierdził liczbę komponentów i zapisał kadr 1600 × 900. Sprawdzono również UnrealEditor -game. W zwykłym oknie z Play.cmd potwierdzono widok zatoki, przejście klawiszem 2 do wioski i zbliżenie kółkiem.
+- Trzy uruchomienia pakietu Win64 z -RenderOffscreen -EdenTour, 1920 × 1080, D3D12, RTX 4070 SUPER. Każde zarejestrowało cztery kadry i zaliczyło test przekazania W, E, R i Page Up do kontrolera. Minimalny prześwit na trasie 2,60 m.
+
+| Próba | Próbki | Mediana | 95. percentyl |
+|---|---:|---:|---:|
+| 1 | 2425 | 3,92 ms | 6,23 ms |
+| 2 | 2591 | 3,54 ms | 5,73 ms |
+| 3 | 2706 | 3,49 ms | 5,09 ms |
+
+Mierzono odstęp klatek z Tick podczas dziesięciu sekund ruchu po rozgrzaniu, po wykonaniu zrzutów. Budżet 60 FPS to 16,67 ms. Pomiar nie obejmuje prezentacji na monitorze, pierwszego ładowania, długiej sesji ani symulacji mieszkańców. To nie jest profil GPU ani gwarancja stałych 60 FPS.
+
+Dowody lokalne w Saved/Milestone-0.1.0. Eden0–3.png pochodzą z EXE, EditorView.png z edytora. Są też Final-Run1–3.log i Tests.log. W Saved/Before znajdują się wcześniejsze kadry robocze. Po kolejnym pakowaniu oceniać aktualne logi i daty obrazów.
+
+## Otwarte zagadnienia
+
+- Wizualny prototyp wyspy. Oryginalna rzadka siatka daje kanciaste brzegi i stoki. Oryginalne modele budynków zachowują niską szczegółowość. Typy drzew są uproszczone. Nie potwierdzono każdej orientacji i fundamentu względem oryginału.
+- Poziom wody 1,15 m i część rozkładu materiałów to decyzje artystyczne. Brak rzek, fizyki fal, przezroczystych płotów, wiatru i kolizji z roślinnością oraz budynkami. Nie przeprowadzono osobnego testu przeciągania obu przycisków myszy.
+- RAW, ANM, CBN, SAD i pozostałe formaty opisano według rozpoznanych metadanych. Nie wdrożono ich pełnego odtwarzania. Brak grywalnej kampanii, dłoni, mieszkańców i AI. Następne prace to porównanie referencji, LOD i kolizje kamery, następnie pierwsza interakcja.

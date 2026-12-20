@@ -1,0 +1,14 @@
+# Rejestr decyzji · 0.1.0
+
+| Decyzja | Powód i konsekwencje | Kiedy wrócić |
+|---|---|---|
+| 001. Niezależny import lokalny w Pythonie | Kontrola wersji, testy bez edytora, oddzielenie źródeł od pakowania. OpenBlack służy do analizy formatów. [Źródła i licencje](Formats.md). | Zmiana wydania gry lub formatu. |
+| 002. Własna siatka EDN1 i ProceduralMeshComponent | 47 025 węzłów i dwie przekątne pól. Można zachować oryginalną triangulację i bezpośrednio próbkować grunt. Brak narzędzi rzeźbienia Landscape. | Potrzeba malowania poziomu, deformacji albo strumieniowania. |
+| 003. Jedna mapa i 50 grup ISM | Mała mapa, wspólne modele, kontrola powtarzalności i rozmiaru. Budowanie siatek przy uruchomieniu obciąża CPU. | Zmierzyć rozruch i porównać z gotowymi Static Mesh przed kolejną wyspą. |
+| 004. D3D12, ruchome słońce, Sky Atmosphere, chmury wolumetryczne, cienie kaskadowe, TAA | Pierwszy pomiar dotyczy tej konfiguracji. Lumen, Nanite, PCG, Mass i World Partition wymagają osobnego porównania jakości i kosztu. | Rozbudowa symulacji, geometrii oraz oświetlenia. |
+| 005. Osobne dane źródłowe i wynikowe | Gra i Light tylko do odczytu. Eksporty, buildy i zrzuty pozostają poza Git. LFS dla przyszłych własnych uasset, umap, blend, fbx i glb. | Każdy nowy rodzaj danych lub licencja. |
+| 006. Kolorowane wierzchołki roślin i atlas UV dla domów | Próba samych kolorów na domach utraciła detale ścian i dachów. Atlas 2048² grupuje 22 obrazy z obramowaniem i zachowuje szczegóły. | Przezroczystość płotów, nowe materiały dachów i LOD. |
+
+## Zastosowanie ustaleń z BW-Light-Tools
+
+Porównano lokalny HEAD i zdalne HEAD 1554891 wersji 0.4.0, README, ROADMAP, CHANGELOG, instrukcje i kod narzędzi. Landscape.cs i manifest pomagają identyfikować LND, Detail.cs opisuje atlas. Villagers.cs, narzędzia People i Visual opisują granice części L3D, przypisania kości oraz maski. Learning/build.ps1 weryfikuje układ Info. Własne narzędzia Eden odczytują obiekty statyczne, omijają warianty szkieletowe i nie zapisują parametrów nauki. Obsługa Win32 w Light.cs, rejestr profili, dgVoodoo2 i odwracalny instalator są specyficzne dla poprzedniego silnika. Eden nie wymaga ich uruchamiania.

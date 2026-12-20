@@ -1,0 +1,72 @@
+[CmdletBinding()]
+param(
+    [ValidateSet('Prepare','Import','Build','Assets','Editor','Play','Package','Test','Tour')]
+    [string]$Task='Prepare',
+    [string]$Game='C:\Games\Black and White Complete Collection',
+    [string]$EngineRoot=$env:UE_59_ROOT
+)
+$ErrorActionPreference='Stop'
+$root=Split-Path $PSScriptRoot -Parent
+$project=Join-Path $root ProjectEden.uproject
+if (!$EngineRoot) {
+    $EngineRoot=Get-ItemPropertyValue 'HKCU:\Software\Epic Games\Unreal Engine\Builds' -Name '5.9' -ErrorAction SilentlyContinue
+    if (!$EngineRoot) { $EngineRoot="$HOME\Epic Games\UE_5.9" }
+}
+$engine=Join-Path $EngineRoot Engine
+$editor=Join-Path $engine Binaries\Win64\UnrealEditor.exe
+$editorCmd=Join-Path $engine Binaries\Win64\UnrealEditor-Cmd.exe
+$gameExe=Join-Path $root Builds\Windows\ProjectEden.exe
+function Invoke-EdenCommand([string]$Program,[string[]]$Arguments) {
+    & $Program @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "$Program exited with $LASTEXITCODE" }
+}
+function Invoke-EdenImport {
+    foreach ($tool in 'inventory','terrain','props') {
+        Invoke-EdenCommand python @("Tools/$tool.py",'--game',$Game)
+    }
+    Invoke-EdenCommand python @('Tools/flora.py')
+}
+function Build-EdenEditor {
+    Invoke-EdenCommand "$engine\Build\BatchFiles\Build.bat" @('ProjectEdenEditor','Win64','Development',"-Project=$project",'-WaitMutex','-NoHotReloadFromIDE','-MaxParallelActions=7')
+}
+function New-EdenAssets {
+    foreach ($tool in 'materials','level') {
+        $mode=if ($tool -eq 'level') {'-nullrhi'} else {'-AllowCommandletRendering'}
+        $log="$root\Saved\$tool.log"
+        Invoke-EdenCommand $editorCmd @($project,'-run=pythonscript',"-script=$PSScriptRoot\$tool.py",$mode,'-unattended','-nosplash','-nop4','-NoSound',"-abslog=$log")
+        if (!(Select-String -Quiet -LiteralPath $log -Pattern "EDEN_$($tool.ToUpper())_READY") -or
+            (Select-String -Quiet -LiteralPath $log -Pattern 'Failed to compile Material')) { throw "Check $log" }
+    }
+}
+function Test-EdenTour {
+    if (!(Test-Path -LiteralPath $gameExe)) { throw 'Run the Package task first.' }
+    $log="$root\Saved\win64-tour.log"
+    $started=Get-Date
+    $process=Start-Process -FilePath $gameExe -PassThru -Wait -WindowStyle Hidden -ArgumentList "-windowed -ResX=1920 -ResY=1080 -ForceRes -RenderOffscreen -EdenTour -unattended -NoSound -abslog=""$log"""
+    $markers=Select-String -LiteralPath $log -CaseSensitive -Pattern 'EDEN_|Error:|Failed to compile'
+    $markers.Line
+    if ($process.ExitCode -ne 0 -or !($markers.Line -match 'EDEN_CONTROLS PASS') -or
+        !($markers.Line -match 'EDEN_TOUR 1920x1080') -or ($markers.Line -match 'Error:|Failed to compile') -or
+        @($markers.Line -match 'EDEN_SHOT').Count -ne 4) { throw "Check $log" }
+    foreach ($index in 0..3) {
+        $shot=Get-Item -LiteralPath "$root\Builds\Windows\ProjectEden\Saved\Screenshots\Windows\Eden$index.png"
+        if ($shot.Length -lt 1024 -or $shot.LastWriteTime -lt $started) { throw "Missing or stale image $shot" }
+    }
+}
+Push-Location -LiteralPath $root
+try {
+    New-Item -ItemType Directory -Force Saved | Out-Null
+    switch ($Task) {
+        Prepare { Invoke-EdenImport; Build-EdenEditor; New-EdenAssets }
+        Import { Invoke-EdenImport }
+        Build { Build-EdenEditor }
+        Assets { New-EdenAssets }
+        Test { Invoke-EdenCommand python @('-m','unittest','discover','-s','Tools','-v') }
+        Editor { Start-Process $editor -ArgumentList ('"'+$project+'"') }
+        Play { Start-Process $gameExe -ArgumentList '-windowed -ResX=1600 -ResY=900' }
+        Package {
+            Invoke-EdenCommand "$engine\Build\BatchFiles\RunUAT.bat" @('BuildCookRun',"-project=$project",'-noP4','-platform=Win64','-clientconfig=Development','-build','-cook','-map=/Game/Generated/FirstIsland','-stage','-pak','-iostore','-archive',"-archivedirectory=$root\Builds",'-unattended','-utf8output','-nocompileeditor')
+        }
+        Tour { Test-EdenTour }
+    }
+} finally { Pop-Location }

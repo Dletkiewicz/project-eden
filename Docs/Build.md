@@ -1,0 +1,44 @@
+# Budowanie i kontrola na Windows
+
+## Sprawdzone stanowisko
+
+Windows 11, i5-14500, RTX 4070 SUPER (sterownik 621.47), 32 GB RAM. Unreal Engine 5.9.0, CL 61469031, Visual Studio Community 2026 18.13.2, MSVC 14.52.37032, SDK 10.0.26100.0. UnrealBuildTool preferuje MSVC 14.50.35717 i ostrzega o nowszej wersji. Użyto narzędzi x64, dołączonego .NET 10 i D3D12. Python 3.13.14 do importu, PythonScriptPlugin do automatyzacji UE, Git 2.56, Git LFS 3.8.1 i gh 2.103.3.
+
+Blender 5.2.5 LTS uruchamia skrypty w tle. Działa walidacja przez bpy i render Cycles. MCP Blendera nie nawiązał połączenia na 9876, zgłosił również nieaktualny dodatek. UE zawiera eksperymentalny ModelContextProtocol. Przy równoczesnej pracy edytorów port 8000 był zajęty. W tym projekcie automatyzację realizują CLI, Python i UAT. Nie ma zależności od usługi MCP.
+
+## Pliki wymagane do odtworzenia
+
+| Źródło lokalne | Użycie |
+|---|---|
+| `C:\Games\Black and White Complete Collection` | Zgodna rewizja gry, odczyt danych. Parametr `-Game`. |
+| `C:\Games\BW-Light-Tools\Terrain\Detail.png` | Własny atlas detali z [Light 0.4.0](https://github.com/Dletkiewicz/black-and-white-light/tree/1554891/Terrain). Zmienna EDEN_LIGHT_TOOLS wskazuje katalog repozytorium Light. |
+| `C:\GameDev\Assets\VisualToolkit\ambientCG\Rock030\Rock030_1K-JPG_Color.jpg` | [ambientCG Rock 030](https://ambientcg.com/view?id=Rock030), [CC0](https://docs.ambientcg.com/license/). Wariant 1K JPG, kanał koloru skał. Zmienna EDEN_ROCK wskazuje plik. |
+
+UE_59_ROOT lub parametr -EngineRoot wskazuje katalog UE_5.9 nad Engine. Domyślnie używany jest wpis użytkownika Unreal Engine Builds 5.9, następnie katalog Epic Games pod profilem użytkownika. Skrypt przetestowano z PowerShell 7 w ścieżce projektu bez spacji. Python zewnętrzny wymaga wersji 3.12+ i biblioteki standardowej.
+
+## Zadania Tools/Eden.ps1
+
+| Zadanie | Wynik |
+|---|---|
+| Prepare | Import, Build i Assets. Zamknij wcześniej edytor tego projektu. |
+| Import | Inwentaryzacja, EDN1, modele, atlas TGA i roślinność. Wyniki w Content/Local i Saved. |
+| Build | ProjectEdenEditor Win64 Development. |
+| Assets | Kompilacja materiałów przez commandlet z -AllowCommandletRendering i utworzenie FirstIsland przez -nullrhi. Ponownie generuje materiały. Zachowuje istniejący poziom i sprawdza jego aktora. |
+| Test | Testy Python. Bez domyślnej instalacji testy integracyjne mogą zostać pominięte. |
+| Editor | Otwiera projekt z mapą FirstIsland. Kamera gry jest aktywna po Play. |
+| Package | BuildCookRun Win64 Development, wynik w Builds/Windows. Wymaga przygotowanych danych i aktualnego modułu edytora. |
+| Play | Uruchamia lokalny build w oknie. |
+| Tour | Test spakowanego EXE bez widocznego okna w 1920 × 1080 z D3D12. Raport w Saved/win64-tour.log, cztery PNG w Builds/Windows/ProjectEden/Saved/Screenshots/Windows. |
+
+Po zmianach w importowanych teksturach ponów Import i Assets. Po zmianach C++ ponów Build. Następnie Package i Tour. Nie uruchamiaj dwóch kompilacji równocześnie. Kod 10 przy ConflictingInstance oznacza zajęty mutex UnrealBuildTool. Sprawdź wcześniejsze komunikaty przed zmianami SDK.
+
+## Kontrola widoku edytora
+
+Uruchom z katalogu projektu. Skrypt zamyka tę instancję po sprawdzeniu grup obiektów i zleceniu zrzutu.
+
+```powershell
+$ue = Get-ItemPropertyValue 'HKCU:\Software\Epic Games\Unreal Engine\Builds' -Name '5.9'
+& "$ue\Engine\Binaries\Win64\UnrealEditor.exe" "$PWD\ProjectEden.uproject" "-ExecutePythonScript=$PWD/Tools/editor_check.py" -NoLiveCoding -culture=en -RenderOffscreen -unattended -NoSound -nop4 -nosplash "-abslog=$PWD/Saved/editor_check.log" "-ini:EditorPerProjectUserSettings:[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False"
+```
+
+Oczekiwane są EDEN_EDITOR_READY i świeży Saved/EditorView.png. Do próby gry w edytorze zamiast -ExecutePythonScript użyj -game -EdenTour -windowed -ResX=1920 -ResY=1080 -ForceRes i zmień nazwę logu. Zrzuty trafią do Saved/Screenshots/WindowsEditor. Pierwsza kompilacja shaderów może potrwać kilka minut.

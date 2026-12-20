@@ -1,0 +1,21 @@
+# Architektura
+
+## Przepływ danych
+
+1. Python poza silnikiem sprawdza lokalne źródła i zapisuje pośrednią siatkę [EDN1](Terrain.md), [obiekty](Props.md), atlas i [roślinność](Flora.md). Nie interpretuje skryptów jako kodu.
+2. Python w edytorze importuje tekstury, buduje trzy materiały i poziom FirstIsland z aktorem AEdenIsland oraz PlayerStart. Te pliki można odtworzyć po sklonowaniu. UAT pakuje Content/Local przez UFS i zasoby /Game/Generated.
+3. Po otwarciu poziomu odroczone wywołanie na wątku gry tworzy podgląd w edytorze. W grze robi to BeginPlay. Transient komponenty nie są zapisywane z mapą. Wszystkie obiekty sceny używają tego samego lokalnego początku.
+4. FIslandGrid sprawdza nagłówek, rozmiar i sumy wag. Poziome metry X,Z źródła stają się X,Y w UE. Po odjęciu (2000,2600) i pomnożeniu przez 100 powstają lokalne centymetry. Wysokość jest osią Z. FIslandGrid::Ground interpoluje barycentrycznie po tych samych przekątnych, których używa renderer.
+5. AEdenIsland::Surface buduje dwie siatki ProceduralMeshComponent. Kolor wierzchołka terenu przechowuje wagi czterech warstw. Materiał łączy je z atlasem Light i detalem Rock 030. W siatce oceanu kanały R i G wyznaczają płyciznę i pianę według odległości od brzegu. HLSL animuje normalne i pianę. Brak symulacji hydrodynamicznej.
+6. Scenery.cpp odwraca kolejność indeksów do konwencji UE, liczy normalne i buduje jedną UStaticMesh na wariant. UV ujemne wybiera kolor wierzchołka zamiast próbkowania atlasu. Każdy wariant ma jeden UInstancedStaticMeshComponent. Kępy traw i kwiaty znikają w oddali. Układ dodatkowych grup jest deterministyczny. Lokalne dane są zaufanym wynikiem konwerterów. Nie ma ścieżki ładowania z internetu.
+7. AEdenMode wybiera AEdenCamera. Interpolowane są punkt obserwacji, odległość, nachylenie i azymut. Pozycja oka pozostaje co najmniej 2,6 m nad powierzchnią terenu lub wody. Nie ma testu widoczności przez korony i budynki ani fizycznej kolizji z obiektami.
+
+## Granice systemów
+
+Działa jeden moduł runtime ProjectEden, z oddzielnym odczytem siatki, prezentacją i sterowaniem. Narzędzia importu mają osobny cykl życia. Logika symulacji, AI, interfejs i zapis to kolejne etapy. Nie ma jeszcze ich implementacji.
+
+Docelowy stan świata będzie zawierał stabilne identyfikatory, współrzędne w metrach, czas symulacji i zdarzenia. Renderer odwzoruje stan w komponentach UE. Wejście gracza i AI będą wysyłały polecenia przez te same reguły świata. Interfejs będzie czytał migawki. Zapis będzie obejmował wersję schematu, identyfikator mapy, ziarna losowe i zmiany w stanie, bez wskaźników UE i bez dotykania zapisów oryginału.
+
+## Projekt obserwowalnego AI chowańca
+
+Na każdym kroku zapisać lokalnie identyfikator, czas, spostrzeżenia, potrzeby, emocje, relacje, dostępne zachowania, odrzucone warunki oraz składniki oceny i wybór. Krótka pamięć łączy zdarzenia z reakcją gracza. Utrwalone skojarzenia przechowują liczbę obserwacji, niepewność i zmianę preferencji po nagrodzie lub karze. Oddzielić wnioskowanie od wykonania w świecie. Do testów wprowadzić odtwarzanie tych samych zdarzeń i porównanie wyniku przy stałym ziarnie. Panel diagnostyczny powinien umieć wyjaśnić zmianę decyzji po pokazie gracza, bez wpływu na symulację.

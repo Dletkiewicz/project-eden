@@ -1,0 +1,26 @@
+# Plan rozwoju
+
+## 0.1.0 · The First Island
+
+- Lokalny import wyspy oraz części statycznej scenerii, kamera, materiały i wersja Win64.
+- Kontrole w [stanie projektu](PROJECT_STATE.md).
+
+## 0.1.1 · Weryfikacja krajobrazu
+
+- Porównać kąty i położenie budynków oraz punkty brzegowe z referencjami oryginału. Poprawić ostre przejścia skał i osadzenie głazów.
+- Zmierzyć czas klatek podczas zwykłej gry w 1080p i przy pełnym obrocie nad zwartym lasem. Dodać kontrolę kolizji kamery z obiektami oraz test myszy i kółka.
+- Sprawdzić LOD lasu, drogę do wioski, przezroczystość płotów, wahania wody i wiatr.
+
+## 0.2.0 · Pierwsza interakcja
+
+- Wybieranie obiektów, dłoń, chwyt, rzut i konsekwencje kontaktu z ziemią i wodą. Test na prostych bryłach Chaos.
+- Oddzielić dane symulacji, polecenia gracza i odtwarzalny zapis Eden. Zweryfikować cykl zapis–odczyt.
+
+## Następne etapy
+
+1. Wioska z zasobami, budowaniem i populacją. Zmierzyć koszt aktorów, zanim zapadnie decyzja o Mass.
+2. Jeden mieszkaniec od L3D przez szkielet i ANM po spojrzenie, mruganie i IK. Porównać głowę i dłonie z osiągnięciami Light.
+3. Chowaniec z obserwowalną pamięcią, potrzebami, uczeniem, emocjami, więzią i osobowością. Dalsze prace nad CBN, zmianami sylwetki, interakcjami i walką.
+4. Gesty i cuda, wiara, wpływy, moralność oraz efekty Niagara. Dzień, pogoda, rzeki, dźwięk i kampania.
+
+Zakres kolejnych etapów zależy od wyników testów, jakości i budżetu 16,67 ms na klatkę.

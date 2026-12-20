@@ -1,0 +1,38 @@
+# Project Eden · 0.1.0 — The First Island
+
+Prywatny prototyp UE 5.9 dla Windows. Pierwszą wyspę można oglądać z góry i z bliska. Mapa ładuje teren, zabudowania i punkty drzew z lokalnej instalacji Black & White. Scena nie zawiera kampanii, mieszkańców ani symulacji chowańca.
+
+## Start
+
+Na przygotowanym komputerze uruchom **Play.cmd**. Otwiera wersję Development w oknie 1600 × 900. Do widoku pełnoekranowego służy Alt+Enter. Plik wykonywalny musi pozostać obok pozostałych katalogów buildu.
+
+| Klawisze | Działanie |
+|---|---|
+| WASD lub przeciągnięcie środkowym przyciskiem | Przesuwanie punktu obserwacji |
+| Lewy Shift | Szybszy ruch klawiaturą |
+| Prawy przycisk i ruch myszy | Obrót i nachylenie |
+| Q / E, R / F | Obrót, nachylenie |
+| Kółko, Page Up / Page Down | Zmiana odległości |
+| 1 / 2 / 3 / 4 | Zatoka, wioska, panorama, dolina palm |
+| Esc | Wyjście z gry |
+
+## Po sklonowaniu
+
+Repozytorium zawiera kod i generatory. Wymaga oryginalnej instalacji, atlasu z BW-Light-Tools i lokalnej tekstury skał. Szczegóły w [instrukcji budowania](Docs/Build.md).
+
+```powershell
+git lfs install --local
+.\Tools\Eden.ps1 Prepare
+.\Tools\Eden.ps1 Test
+.\Tools\Eden.ps1 Editor
+```
+
+W edytorze wybierz Play. Po zamknięciu edytora wywołaj `Tools/Eden.ps1 Package`, a następnie `Tools/Eden.ps1 Tour` dla testu automatycznego.
+
+## Dokumentacja
+
+- [Stan i wyniki testów](PROJECT_STATE.md) · [Historia](CHANGELOG.md) · [Kierunek rozwoju](ROADMAP.md)
+- [Architektura](Docs/Architecture.md) · [Decyzje](Docs/Decisions.md) · [Środowisko i budowanie](Docs/Build.md)
+- [Formaty](Docs/Formats.md) · [Teren](Docs/Terrain.md) · [Obiekty](Docs/Props.md) · [Roślinność](Docs/Flora.md)
+
+Oryginalne zasoby, skonwertowane modele i tekstury, zrzuty i buildy pozostają lokalne. Projekt nie uruchamia instalatora Light ani wykonywalnych plików oryginału.
