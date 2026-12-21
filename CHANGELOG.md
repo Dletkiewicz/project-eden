@@ -1,5 +1,12 @@
 # Historia zmian
 
+## 0.2.3 · 2026-12-21 · Kontakt dłoni z terenem
+
+- Dłoń nad ziemią znajduje się przy trafieniu promienia. Nadgarstek reaguje na obie osie ruchu, zanika na końcu siatki i rzuca cień z bliska.
+- Wskazanie startowe pochodzi z pierwszego pokazu przeciągania. Sterowanie myszą inicjalizuje się po przejęciu postaci przez kontroler.
+- Zmieniono pole widzenia, kierunek obrotu przy krawędzi i reakcję przeciągania. Pochylenie przy krawędzi obraca widok wokół oka. Zoom zachowuje środek widoku.
+- Tour odtwarza ruchy myszy z trzech lokalnych plików HND i mierzy błąd względem zapisu.
+
 ## 0.2.2 · 2026-12-21 · Kamera i skala dłoni
 
 - Przeciąganie terenu zachowuje punkt uchwytu, a kółko myszy przybliża wybrane miejsce. Prędkość obrotu uwzględnia rozdzielczość.

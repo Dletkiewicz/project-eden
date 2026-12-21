@@ -17,6 +17,10 @@ W badanej instalacji raport objął 1009 plików. Pole `support` wskazuje zastos
 
 Tools/hand.py odczytuje Data/CreatureMesh/Hand_Boned_Base2.l3d (141 wierzchołków, 169 trójkątów, 22 kości) i Data/hand.raw (64 × 64 RGB). Tools/hand_anim.py pobiera wybrane pozy z Data/CTR/hh.HBN z wykorzystaniem hndspec5.txt. Procedura dotyczy rozpoznanej wersji danych. Własna interpretacja obrotów i interpolacja wybranych póz nie gwarantują zgodności czasowej z animacją gry. Wyniki lokalne to Content/Local/Hand.json i Saved/Hand.tga.
 
+## Pokazy samouczka HND
+
+CameraDemo.cpp czyta lokalne Data/HandDemo wyłącznie w trybie testowym. W rozpoznanej wersji rekord ma 124 bajty. Odczytujemy typ zdarzenia na pozycji 0, dwie współrzędne względne od bajtu 52, położenie oka i celu od 60 i 72 oraz znacznik czasu od 96. Dane są little-endian. Zdarzenie 1 rozpoczyna przeciąganie, 2 je kończy. W rekordzie naciśnięcia współrzędne mogą nadal pochodzić z poprzedniego kliknięcia. Przyjmujemy pozycję z następnej próbki. Kierunek i położenie po pierwszej klatce każdego gestu służą wyłącznie do pomiaru różnic. Pozostałe pola nie są potrzebne do tego porównania.
+
 ## Metadane do kolejnych etapów
 
 Wariant kontenera `LiOnHeAd` spotykany w G3D, SAD, CBN, info.dat i AllAnims.anm ma ośmiobajtową sygnaturę, po której następują sekcje. Każdy nagłówek sekcji mieści 32 bajty nazwy i czterobajtowy rozmiar danych little-endian. Czytnik kontroluje granice i przechodzi do następnego nagłówka bez wczytywania całego banku audio. Sama sygnatura nie wystarcza do rozpoznania układu, np. THM ma inny nagłówek.

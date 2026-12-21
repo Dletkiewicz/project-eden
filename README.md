@@ -1,4 +1,4 @@
-# Project Eden · 0.2.2 — The First Island
+# Project Eden · 0.2.3 — The First Island
 
 Prywatny prototyp UE 5.9 dla Windows. Pierwszą wyspę można oglądać z góry i z bliska. Mapa ładuje teren, zabudowania i punkty drzew z lokalnej instalacji Black & White. Scena nie zawiera kampanii, mieszkańców ani symulacji chowańca.
 
@@ -8,12 +8,12 @@ Na przygotowanym komputerze uruchom **Play.cmd**. Otwiera wersję Development w 
 
 | Klawisze | Działanie |
 |---|---|
-| Mysz | Wskaż miejsce palcem dłoni widocznej od startu |
+| Mysz | Wskaż miejsce na ziemi. Palec podąża za myszą, a nadgarstek reaguje na kierunek ruchu |
 | LPM + ruch | Chwyć i przeciągnij teren. Przy krawędzi obróć lub pochyl kamerę |
 | Podwójny LPM | Przenieś punkt obserwacji |
 | Wciśnięte kółko + ruch | Obrót i nachylenie |
 | LPM + PPM + ruch | Obrót i zoom |
-| Kółko | Płynny zoom względem punktu pod palcem |
+| Kółko | Zoom względem środka widoku |
 | Page Up / Page Down | Zoom względem środka widoku |
 | Spacja | Przywróć nachylenie kamery |
 | WASD, Shift, Q/E, R/F | Przesuwanie, przyspieszenie, obrót i nachylenie |

@@ -29,6 +29,11 @@
 
 - Kalibracja względem lokalnych kadrów porad, zoom do wskazanego miejsca i test przeciągania.
 
+## 0.2.3 · Kontakt dłoni z terenem
+
+- Ruch w przestrzeni świata, cień i porównanie reakcji kamery z zapisami gestów HND.
+- Do weryfikacji pozostają zachowanie dłoni nad horyzontem, dobór póz podczas ruchu i precyzja na ostrych stokach.
+
 ## Kolejne prace nad interakcją
 
 - Dokładniejsze bryły zabawek i skał, reakcje na zderzenia, wypór oraz porównanie animacji dłoni klatka po klatce.

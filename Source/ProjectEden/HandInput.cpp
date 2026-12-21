@@ -3,24 +3,43 @@
 #include "Components/SphereComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
+#include "InputKeyEventArgs.h"
+#include "UnrealClient.h"
+
+bool AEdenController::InputKey(const FInputKeyEventArgs& Params)
+{
+    if (Params.Key==EKeys::LeftMouseButton && Params.Viewport &&
+        (Params.Event==IE_Pressed || Params.Event==IE_DoubleClick))
+    {
+        PressPixel=FVector2D(Params.Viewport->GetMouseX(),Params.Viewport->GetMouseY());
+    }
+    return Super::InputKey(Params);
+}
 
 void AEdenCamera::CenterPointer()
 {
-    bRecenter=true;
-    bZoomPin=bJump=false;
-    HandSize=WristRoll=0;
+    SettleTime=0;
+    bPitchEye=false;
+    bJump=false;
+    HandSize=WristRoll=WristPitch=0;
     ClickAge=10;
     bSwing=bDrag=bChord=false;
     Hover=INDEX_NONE;
     Edge=0;
-    Pointer=Screen*.5;
     Gesture=FVector2D::ZeroVector;
+}
+
+void AEdenCamera::SetPointer(FVector2D UV)
+{
+    StartUV=UV;
+    Pointer=Screen*UV;
+    bRecenter=true;
 }
 
 FVector AEdenCamera::PointerRay(FVector2D Pixel) const
 {
     // Match the camera's vertical projection at any viewport aspect.
-    const double Focal=Screen.Y*2./(3.*FMath::Tan(FMath::DegreesToRadians(35.)));
+    const double Focal=Screen.Y*8./(9.*FMath::Tan(FMath::DegreesToRadians(35.)));
     return (GetActorForwardVector()*Focal+GetActorRightVector()*(Pixel.X-Screen.X*.5)
         +GetActorUpVector()*(Screen.Y*.5-Pixel.Y)).GetSafeNormal();
 }
@@ -69,8 +88,8 @@ void AEdenCamera::ReadPointer(APlayerController* PC,float Seconds)
     MouseStep=FVector2D::ZeroVector;
     if (bRecenter)
     {
-        Pointer=Screen*.5;
-        PC->SetMouseLocation(W/2,H/2);
+        Pointer=Screen*StartUV;
+        if (!bCheckInput) PC->SetMouseLocation(FMath::RoundToInt(Pointer.X),FMath::RoundToInt(Pointer.Y));
         bRecenter=false;
     }
     else if (bCheckInput || PC->GetMousePosition(X,Y))
@@ -86,75 +105,116 @@ void AEdenCamera::ReadPointer(APlayerController* PC,float Seconds)
     if (!Left && !Right) bChord=false;
     if (Left && Right) bChord=true;
     const FVector2D Step=MouseStep*(900./H);
-    const double Border=H*.02;
+    const double Border=H*.05;
     ClickAge+=Seconds;
-    if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))
+    const bool Pressed=PC->WasInputKeyJustPressed(EKeys::LeftMouseButton);
+    const bool Released=PC->WasInputKeyJustReleased(EKeys::LeftMouseButton);
+    if (Pressed || Middle || Right) SettleTime=0;
+    if (Pressed)
     {
+        const FVector2D Current=Pointer;
+        if (auto* Input=Cast<AEdenController>(PC); Input && Input->PressPixel.IsSet() && !bCheckInput)
+        {
+            const FVector2D Start=Input->PressPixel.GetValue();
+            if (Start.X>=0 && Start.Y>=0 && Start.X<W && Start.Y<H) Pointer=Start;
+            Input->PressPixel.Reset();
+            // Some devices coalesce all positions into the final coordinate.
+            if (Pointer.Equals(Current,1.) && MouseStep.Size()>H*.08)
+                Pointer=Current-MouseStep;
+        }
         TracePointer();
-        Edge=(Pointer.X<Border || Pointer.X>W-Border) ? 1 :
+        Edge=(Pointer.X<W*.055 || Pointer.X>W*.945) ? 1 :
             (Pointer.Y<Border || Pointer.Y>H-Border) ? 2 : 0;
         bJump=ClickAge<.32 && (Pointer-AnchorPixel).Size()<H*.015 && !bChord && !Edge;
         ClickAge=bJump ? 10 : 0;
         AnchorPixel=Pointer;
-        GroundAnchor=Contact;
-        bZoomPin=false;
+        BeginDrag();
         if (bJump) DesiredFocus=FIslandGrid::SourceXY(Contact);
         else if (!Edge && !bChord) DesiredFocus=Focus;
+        Pointer=Current;
+        MouseStep=Current-AnchorPixel;
+    }
+    // Finish the last segment of a quick drag even if mouse-up arrives
+    // before the next game tick. Never follow subsequent free cursor motion.
+    if (Released && (bDrag || (Pressed && !Edge && !bJump)) && !bChord && !Middle)
+    {
+        ReleasePixel=Pointer;
+        SettleTime=.30;
+        if ((ReleasePixel-AnchorPixel).Size()>Screen.Y*.015) ClickAge=10;
+        UE_LOG(LogTemp,Display,TEXT("EDEN_PAN release deltaPx=%.1f"),(ReleasePixel-AnchorPixel).Size());
     }
     if (!Left) { Edge=0; bJump=false; }
     bDrag=Left && !Edge && !bChord && !Middle && !bJump;
     if (bChord || Middle)
     {
-        bZoomPin=bSwing=false;
+        bSwing=false;
         DesiredAzimuth-=Step.X*.24;
         if (bChord) DesiredArm*=FMath::Exp(Step.Y*.006);
         else DesiredTilt+=Step.Y*.2;
     }
-    else if (Edge==1)
-    {
-        const FVector2D A=Pointer-MouseStep-Screen*.5, B=Pointer-Screen*.5;
-        if (FMath::Min(A.Size(),B.Size())>H*.1)
-            DesiredAzimuth-=FMath::RadiansToDegrees(FMath::Atan2(A.X*B.Y-A.Y*B.X,A.Dot(B)));
-    }
-    else if (Edge==2) DesiredTilt-=Step.Y*.25;
+    else if (Edge) EdgeMotion(MouseStep);
 }
 
-void AEdenCamera::ZoomAtPointer(double Wheel)
+void AEdenCamera::EdgeMotion(FVector2D Step)
+{
+    if (Edge==1)
+    {
+        const FVector2D A=Pointer-Step-Screen*.5, B=Pointer-Screen*.5;
+        if (FMath::Min(A.Size(),B.Size())>Screen.Y*.1)
+            DesiredAzimuth+=FMath::RadiansToDegrees(FMath::Atan2(A.X*B.Y-A.Y*B.X,A.Dot(B)));
+    }
+    else if (Edge==2)
+    {
+        // A pitch gesture starts as the hand leaves the edge band.
+        if (!bPitchEye && (Pointer.Y<Screen.Y*.06 || Pointer.Y>Screen.Y*.94)) return;
+        bPitchEye=true;
+        const double Delta=Step.Y/Screen.Y;
+        DesiredTilt=FMath::Clamp(DesiredTilt-Delta*122.5,-30.,78.75);
+    }
+}
+
+void AEdenCamera::Zoom(double Wheel)
 {
     if (Wheel==0.) return;
-    if (!bDrag && !bChord && !Edge)
-    {
-        TracePointer();
-        GroundAnchor=Contact;
-        AnchorPixel=Pointer;
-        bZoomPin=Ray.Z<-.08;
-        if (bZoomPin) DesiredFocus=Focus;
-    }
+    SettleTime=0;
+    bPitchEye=false;
     DesiredArm*=FMath::Exp(-Wheel*.16);
+}
+
+void AEdenCamera::BeginDrag()
+{
+    GroundAnchor=Contact;
+    const auto& Grid=Island->Grid;
+    DragOrigin=Grid.World(Focus.X,Focus.Y,FMath::Max(Grid.Sea,Grid.Ground(Focus.X,Focus.Y))+TargetHeight);
+    const FVector Forward=GetActorForwardVector().GetSafeNormal2D();
+    const double Span=FMath::Clamp(Arm*2.35,15.,120.);
+    const auto Start=Grid.SourceXY(GetActorLocation());
+    const auto End=Grid.SourceXY(GetActorLocation()+Forward*(Span*100.));
+    const double Grade=FMath::Clamp((Grid.Ground(End.X,End.Y)-Grid.Ground(Start.X,Start.Y))/Span,-.11,.11);
+    DragNormal=FVector::UpVector-Forward*Grade;
 }
 
 void AEdenCamera::PinGround(float Seconds)
 {
-    if (!bDrag && !bZoomPin) return;
-    // Keep the original depth plane even as the cursor crosses roofs or sky.
-    const FVector Direction=PointerRay(bDrag ? Pointer : AnchorPixel);
+    if (!bDrag && SettleTime<=0.) return;
+    if (!bDrag) SettleTime=FMath::Max(0.,SettleTime-Seconds);
+    const auto& Grid=Island->Grid;
+    const FVector Direction=PointerRay(bDrag ? Pointer : ReleasePixel);
     const FVector Eye=GetActorLocation();
-    if (Direction.Z>=-.06 || Eye.Z<=GroundAnchor.Z)
-    {
-        bZoomPin=false;
-        return;
-    }
-    const double T=(GroundAnchor.Z-Eye.Z)/Direction.Z;
-    const FVector2D Error=FIslandGrid::SourceXY(GroundAnchor)-FIslandGrid::SourceXY(Eye+Direction*T);
-    const double Response=bDrag ? 35. : 52.;
-    const double Limit=FMath::Min(1.-FMath::Exp(-Response*Seconds),
+    const double Denom=Direction.Dot(DragNormal);
+    if (Denom>=-.055) return;
+    const double Depth=(GroundAnchor-Eye).Dot(DragNormal)/Denom;
+    if (Depth<=0.) return;
+    const FVector2D Error=Grid.SourceXY(GroundAnchor)-Grid.SourceXY(Eye+Direction*Depth);
+    const double Limit=FMath::Min(1.-FMath::Exp((bDrag ? -6. : -16.)*Seconds),
         Arm*3.*Seconds/FMath::Max(.0001,Error.Size()));
     Focus+=Error*Limit;
     Focus.X=FMath::Clamp(Focus.X,900.,3580.);
     Focus.Y=FMath::Clamp(Focus.Y,1380.,3900.);
     DesiredFocus=Focus;
+    const double Plane=(DragOrigin-Grid.World(Focus.X,Focus.Y,0.)).Dot(DragNormal)*.01;
+    TargetHeight=Plane-FMath::Max(Grid.Sea,Grid.Ground(Focus.X,Focus.Y));
     UpdatePose(0);
-    if (bZoomPin && FMath::Abs(DesiredArm-Arm)<.001*Arm) bZoomPin=false;
 }
 
 void AEdenCamera::Action(bool bDown)

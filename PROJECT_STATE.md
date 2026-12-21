@@ -1,6 +1,6 @@
-# Project Eden · 0.2.2 · The First Island
+# Project Eden · 0.2.3 · The First Island
 
-Stan z 21 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/Dletkiewicz/project-eden), main, poprzedni tag v0.2.1. Punkt odniesienia BW-Light-Tools 0.4.0, HEAD 1554891. Następna sesja powinna zacząć od git status i git log -1 oraz [listy priorytetów](ROADMAP.md).
+Stan z 21 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/Dletkiewicz/project-eden), main, poprzedni tag v0.2.2. Punkt odniesienia BW-Light-Tools 0.4.0, HEAD 1554891. Następna sesja powinna zacząć od git status i git log -1 oraz [listy priorytetów](ROADMAP.md).
 
 ## Start na tym komputerze
 
@@ -8,7 +8,17 @@ Stan z 21 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/
 - Edytor UE 5.9.0 otwiera ProjectEden.uproject, mapa /Game/Generated/FirstIsland. Po Play użyj 1–4, WASD, Q/E, R/F i kółka. [Sterowanie](README.md) i [odtwarzanie po sklonowaniu](Docs/Build.md).
 - Dane z gry pozostają na dysku lokalnym. Oryginał, Light i zapisy nie są celami zapisu. BW-Light-Tools pozostał czysty. Kod jest niezależny od OpenBlack. Zależności i wersje podano w Docs/Formats.md oraz Docs/Build.md.
 
-## 0.2.2 · Kamera i skala dłoni
+## 0.2.3 · Kontakt dłoni z terenem i kamera
+
+Dłoń jest ustawiana przy trafieniu promienia. Dawny limit odległości od oka 8,5 m został usunięty. Wysokość palca w spoczynku nad terenem to 9–24 cm, podczas przeciągania zmierza do 2 cm. Wysokość trzymanego przedmiotu ustala osobna sprężyna. Ustawienia myszy są włączane, gdy istnieje kontroler gracza. Użyj Prepare po aktualizacji z poprzedniej wersji, aby zbudować materiał nadgarstka.
+
+W katalogu Data/HandDemo oryginalnej instalacji znajdują się przebiegi ruchu z czasami, kierunkiem i położeniem kamery. Test w CameraDemo.cpp używa ich bez zapisu do katalogu gry. Mierzy odpowiedź algorytmu w UE przy zapisanych odstępach czasu i aspekcie 16:9. Zestaw służył do dopasowania, nie jest niezależnym zbiorem testowym. W zoom.hnd współrzędne wskaźnika są stałe podczas ruchu obu przycisków. Nie da się z nich odtworzyć surowych przesunięć myszy. Stały punkt odniesienia zoomu potwierdzono w nagraniu. Nie zweryfikowano czułości kółka w oryginalnej grze. Nie uruchamiano runblack.exe ze względu na brak izolacji profili i rejestru.
+
+Testy 0.2.3 z 21 grudnia 2026. 31/31 Pythona, Assets, edytor, UnrealEditor -game i Win64 Tour przeszły. Test interaktywny przez zdarzenia okna Windows 960 × 540 potwierdził ruch palca, szybki gest LPM 172,4 px, klawisz 6, PPM na kamieniu, przenoszenie, zoom i puszczenie. Przed poprawką ten sam gest raportował 0 px. AEdenController zapisuje pozycję już przy naciśnięciu. Przy połączeniu wielu zdarzeń w klatce duży skok może użyć poprzedniej pozycji palca jako przybliżenia. Rzut sprawdzono automatycznie.
+
+Porównanie 1100 próbek w Win64. Błąd RMS kąta wyniósł 0,797° dla obrotu oraz 0,555° dla pochylenia. Przy przeciąganiu błąd RMS położenia oka wyniósł 0,842 m. W pięciu kadrach na ziemi punkt palca był 24 cm nad gruntem. Pojedynczy przebieg 1080p miał medianę 8,46 ms i p95 10,99 ms. Wcześniejszy test dwóch jednoczesnych kopii przy niskiej liczbie klatek przekroczył czas przewidziany na lądowanie. Nie zakładać niezależności fizyki od liczby klatek przy takim obciążeniu. Logi i zrzuty pozostają w Saved/Milestone-0.2.3. Dalej sprawdzić inne stoki, krawędzie ekranu, niskie FPS i reakcję dłoni z nagraniem tej samej sekwencji w uruchomionym oryginale w izolacji.
+
+## Archiwum 0.2.2 · Kamera i skala dłoni
 
 Przy przeciąganiu i zoomie HandInput.cpp zapamiętuje miejsce trafienia i koryguje położenie kamery na jego płaszczyźnie. Zmiany odległości są interpolowane logarytmicznie. HandVisual.cpp korzysta z odległości do celu, głębokości względem kamery i czasu klatki. Punkt odniesienia to lokalne ilustracje porad Data/tips.bik (klatki 7, 12 i 14, licząc od zera). Różne pozy i brak danych kamery nie pozwalają wyznaczyć krzywej oryginału. Do porównania w następnej sesji pozostają czas reakcji na identyczny ruch, położenie palców przy trzymaniu obiektów różnych wielkości oraz krawędzie ekranu.
 

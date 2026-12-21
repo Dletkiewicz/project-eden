@@ -60,6 +60,7 @@ void AEdenCamera::HandView()
         TargetHeight=Item.Bounds.GetCenter().Z*.01-Island->Grid.Ground(Focus.X,Focus.Y);
         Lift=0;
         CenterPointer();
+        SetPointer(FVector2D(.5,.5));
         UpdatePose(0);
         return;
     }

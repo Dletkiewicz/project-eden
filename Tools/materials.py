@@ -122,7 +122,12 @@ def hand_material():
     skin = edit.create_material_expression(m, u.MaterialExpressionTextureSample, -650, 0)
     skin.set_editor_property("texture", load_texture(ROOT.parent / "Saved/Hand.tga", "HandSkin"))
     fill = edit.create_material_expression(m, u.MaterialExpressionMultiply, -300, 160)
-    fill.set_editor_property("const_b", 0.21)
+    fill.set_editor_property("const_b", 0.11)
+    m.set_editor_property("blend_mode", u.BlendMode.BLEND_MASKED)
+    m.set_editor_property("dither_opacity_mask", True)
+    wrist = edit.create_material_expression(m, u.MaterialExpressionVertexColor, -300, 360)
+    if not edit.connect_material_property(wrist, "A", prop.MP_OPACITY_MASK):
+        raise RuntimeError("Hand wrist mask")
     if not (edit.connect_material_property(skin, "", prop.MP_BASE_COLOR)
             and edit.connect_material_expressions(skin, "", fill, "A")
             and edit.connect_material_property(fill, "", prop.MP_EMISSIVE_COLOR)):

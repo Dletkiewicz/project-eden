@@ -13,6 +13,7 @@
 AEdenMode::AEdenMode()
 {
     DefaultPawnClass=AEdenCamera::StaticClass();
+    PlayerControllerClass=AEdenController::StaticClass();
 }
 
 AEdenCamera::AEdenCamera()
@@ -20,8 +21,8 @@ AEdenCamera::AEdenCamera()
     PrimaryActorTick.bCanEverTick=true;
     auto* Camera=CreateDefaultSubobject<UCameraComponent>(TEXT("Orbit"));
     RootComponent=Camera;
-    // Keep the vertical extent of a 70-degree 4:3 view on widescreen displays.
-    Camera->AspectRatio=4.f/3.f;
+    // Keep the vertical extent of a 70-degree 16:9 view on widescreen displays.
+    Camera->AspectRatio=16.f/9.f;
     Camera->FieldOfView=70;
     Camera->bOverrideAspectRatioAxisConstraint=true;
     Camera->AspectRatioAxisConstraint=AspectRatio_MaintainYFOV;
@@ -52,13 +53,8 @@ void AEdenCamera::BeginPlay()
     InitHand();
     LoadHand();
     View(4);
-    if (auto* PC=Cast<APlayerController>(GetController()))
-    {
-        PC->bShowMouseCursor=true;
-        PC->DefaultMouseCursor=EMouseCursor::None;
-        PC->CurrentMouseCursor=EMouseCursor::None;
-        PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways));
-    }
+    SetPointer(FVector2D(.485,.729));
+
 }
 
 void AEdenCamera::View(int32 Index)
@@ -77,7 +73,13 @@ void AEdenCamera::View(int32 Index)
     {
         FVector Look=OpeningTarget-OpeningEye;
         V={OpeningTarget.X,OpeningTarget.Y,Look.Size(),Look.Rotation().Yaw,-Look.Rotation().Pitch};
-        TargetHeight=OpeningTarget.Z-FMath::Max(Island->Grid.Sea,Island->Grid.Ground(V.X,V.Y));
+        // The script and first drag demo share an eye and axis, but the
+        // demonstration pivots at the terrain intersection farther along it.
+        V.Distance=26.225;
+        const FVector Pivot=OpeningEye+Look.GetSafeNormal()*V.Distance;
+        V.X=Pivot.X;
+        V.Y=Pivot.Y;
+        TargetHeight=Pivot.Z-FMath::Max(Island->Grid.Sea,Island->Grid.Ground(V.X,V.Y));
     }
     else V=Views[Index];
     Focus=DesiredFocus=FVector2D(V.X,V.Y);
@@ -102,13 +104,26 @@ void AEdenCamera::View(int32 Index)
 
 void AEdenCamera::UpdatePose(float Seconds)
 {
-    double Blend=1-FMath::Exp(-9.*Seconds);
+    const double Blend=1-FMath::Exp(-9.*Seconds);
+    const double Orbit=1-FMath::Exp(-6.*Seconds);
     Focus+=(DesiredFocus-Focus)*Blend;
     Arm*=FMath::Pow(DesiredArm/Arm,Blend);
-    Tilt+=(DesiredTilt-Tilt)*Blend;
-    Azimuth+=(DesiredAzimuth-Azimuth)*Blend;
+    Tilt+=(DesiredTilt-Tilt)*Orbit;
+    Azimuth+=(DesiredAzimuth-Azimuth)*Orbit;
     const auto& Grid=Island->Grid;
     FRotator Rotation(-Tilt,Azimuth,0);
+    if (bPitchEye)
+    {
+        const FVector Location=GetActorLocation();
+        const FVector2D XY=Grid.SourceXY(Location);
+        const FVector Look=FVector(XY.X,XY.Y,Location.Z*.01)+Rotation.Vector()*Arm;
+        Focus=DesiredFocus=FVector2D(Look.X,Look.Y);
+        TargetHeight=Look.Z-FMath::Max(Grid.Sea,Grid.Ground(Look.X,Look.Y));
+        Lift=0;
+        SetActorRotation(FRotator(-Tilt,-Azimuth,0));
+        if (Edge!=2 && FMath::Abs(DesiredTilt-Tilt)<.01) bPitchEye=false;
+        return;
+    }
     FVector Target(Focus.X,Focus.Y,FMath::Max(Grid.Sea,Grid.Ground(Focus.X,Focus.Y))+TargetHeight);
     FVector Eye=Target-Rotation.Vector()*Arm;
     const double Floor=FMath::Max(Grid.Sea,Grid.Ground(Eye.X,Eye.Y));
@@ -124,7 +139,21 @@ void AEdenCamera::Tick(float Seconds)
     Super::Tick(Seconds);
     APlayerController* PC=Cast<APlayerController>(GetController());
     if (!Island || !PC) return;
+    if (!bInputReady && !bTour && !bCheckInput)
+    {
+        bInputReady=true;
+        PC->bShowMouseCursor=true;
+        PC->DefaultMouseCursor=EMouseCursor::None;
+        PC->CurrentMouseCursor=EMouseCursor::None;
+        PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways));
+    }
     SyncBodies();
+    if (bTour && FParse::Param(FCommandLine::Get(),TEXT("EdenCompareOnly")))
+    {
+        CompareDemo();
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
     if (bTour)
     {
         Tour(Seconds);
@@ -150,10 +179,10 @@ void AEdenCamera::Tick(float Seconds)
     DesiredFocus+=Speed*(Forward*(Key(EKeys::W)-Key(EKeys::S))+Right*(Key(EKeys::D)-Key(EKeys::A)));
     DesiredAzimuth-=Seconds*78*(Key(EKeys::E)-Key(EKeys::Q));
     if (PC->WasInputKeyJustPressed(EKeys::SpaceBar)) DesiredTilt=42.;
-    DesiredTilt=FMath::Clamp(DesiredTilt+Seconds*45*(Key(EKeys::R)-Key(EKeys::F)),7.,85.);
+    DesiredTilt=FMath::Clamp(DesiredTilt+Seconds*45*(Key(EKeys::R)-Key(EKeys::F)),-30.,78.75);
     double Wheel=PC->GetInputAnalogKeyState(EKeys::MouseWheelAxis);
-    if (Key(EKeys::W)+Key(EKeys::S)+Key(EKeys::A)+Key(EKeys::D)+Key(EKeys::Q)+Key(EKeys::E)>0) bZoomPin=false;
-    ZoomAtPointer(Wheel);
+    if (Key(EKeys::W)+Key(EKeys::S)+Key(EKeys::A)+Key(EKeys::D)+Key(EKeys::Q)+Key(EKeys::E)>0) { bPitchEye=false; SettleTime=0; }
+    Zoom(Wheel);
     DesiredArm=FMath::Clamp(DesiredArm*FMath::Exp(Seconds*(Key(EKeys::PageDown)-Key(EKeys::PageUp))),4.,2700.);
     DesiredFocus.X=FMath::Clamp(DesiredFocus.X,900.,3580.);
     DesiredFocus.Y=FMath::Clamp(DesiredFocus.Y,1380.,3900.);
@@ -192,13 +221,18 @@ void AEdenCamera::Tour(float Seconds)
                 if (PC->ProjectWorldLocationToScreen(HandMesh->GetComponentTransform().TransformPosition(V),Pixel))
                     Rect+=Pixel;
             }
+            UE_LOG(LogTemp,Display,TEXT("EDEN_CONTACT view=%d tipCm=%.2f"),Preset,TipGap);
             UE_LOG(LogTemp,Display,TEXT("EDEN_SCALE view=%d arm=%.1fm width=%.1f height=%.1f"),
                 Preset,Arm,Rect.GetSize().X,Rect.GetSize().Y);
         }
         UE_LOG(LogTemp,Display,TEXT("EDEN_SHOT %d %s"),Preset,*GetActorLocation().ToString());
         ++Shot;
     }
-    if (Shot>0 && Shot<5 && Age>5+Shot*3) View(Shot-1);
+    if (Shot>0 && Shot<5 && Age>5+Shot*3)
+    {
+        View(Shot-1);
+        Pointer=Screen*.5;
+    }
     if (Age>20 && Age<30)
     {
         DesiredAzimuth+=Seconds*28;
@@ -263,7 +297,7 @@ void AEdenCamera::CheckNavigation(APlayerController* PC,float Seconds)
     {
         Send(EKeys::Six,IE_Released);
         // Left limestone in the opening view, measured at 1600 x 900.
-        Pointer=FVector2D(Screen.X*409./1600.,Screen.Y*303./900.);
+        Pointer=FVector2D(Screen.X*.174,Screen.Y*.282);
         Send(EKeys::RightMouseButton,IE_Pressed);
         TestPhase=2;
     }
@@ -310,7 +344,7 @@ void AEdenCamera::CheckNavigation(APlayerController* PC,float Seconds)
         else if (TestPhase==7 && TestTime>.3)
         {
             TestPointer.X=Screen.X*(.5+.09*FMath::Clamp((TestTime-.3)/.35,0.,1.));
-            if (TestTime>.9)
+            if (TestTime>1.35)
             {
                 const double Travel=(TestOrigin-GetActorLocation()).Size();
                 const double Miss=FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(
@@ -321,20 +355,21 @@ void AEdenCamera::CheckNavigation(APlayerController* PC,float Seconds)
                 TestPhase=8;
             }
         }
-        else if (TestPhase==8 && TestTime>1.1)
+        else if (TestPhase==8 && TestTime>1.55)
         {
             TestArm=Arm;
             TestHandSize=HandSize;
-            ZoomAtPointer(3.);
+            TestOrigin=FIslandGrid::World(Focus.X,Focus.Y,0);
+        Zoom(3.);
             TestPhase=9;
         }
-        else if (TestPhase==9 && TestTime>2.)
+        else if (TestPhase==9 && TestTime>2.45)
         {
-            const double Miss=FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(
-                (GroundAnchor-GetActorLocation()).GetSafeNormal().Dot(PointerRay(Pointer)),-1.,1.)));
-            bTestOK&=Arm<TestArm*.7 && HandSize>TestHandSize && Miss<.6;
-            UE_LOG(LogTemp,Display,TEXT("EDEN_NAVIGATION %s zoom=%.3f sizeRatio=%.3f missDeg=%.3f"),
-                bTestOK ? TEXT("PASS") : TEXT("FAIL"),Arm/TestArm,HandSize/TestHandSize,Miss);
+            const double Shift=FVector::Dist(TestOrigin,FIslandGrid::World(Focus.X,Focus.Y,0));
+            bTestOK&=Arm<TestArm*.7 && HandSize>TestHandSize && Shift<1.;
+            UE_LOG(LogTemp,Display,TEXT("EDEN_NAVIGATION %s zoom=%.3f sizeRatio=%.3f pivotShiftCm=%.3f"),
+                bTestOK ? TEXT("PASS") : TEXT("FAIL"),Arm/TestArm,HandSize/TestHandSize,Shift);
+            CompareDemo();
             FPlatformMisc::RequestExit(false);
         }
     }

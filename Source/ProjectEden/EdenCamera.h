@@ -1,8 +1,18 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/GameModeBase.h"
 #include "EdenCamera.generated.h"
+
+UCLASS()
+class AEdenController : public APlayerController
+{
+    GENERATED_BODY()
+public:
+    virtual bool InputKey(const FInputKeyEventArgs& Params) override;
+    TOptional<FVector2D> PressPixel;
+};
 
 UCLASS()
 class AEdenMode : public AGameModeBase
@@ -35,8 +45,16 @@ private:
     void CenterPointer();
     void TracePointer();
     FVector PointerRay(FVector2D Pixel) const;
+    void BeginDrag();
     void PinGround(float Seconds);
-    void ZoomAtPointer(double Wheel);
+    FVector DragOrigin=FVector::ZeroVector, DragNormal=FVector::UpVector;
+    bool bInputReady=false;
+    double SettleTime=0;
+    FVector2D ReleasePixel=FVector2D::ZeroVector;
+    void Zoom(double Wheel);
+    void EdgeMotion(FVector2D Step);
+    void CompareDemo();
+    void SetPointer(FVector2D UV);
     void CheckNavigation(APlayerController* PC,float Seconds);
     void Action(bool bDown);
     void SteerFlight(float Seconds);
@@ -50,7 +68,9 @@ private:
     FVector Ray=FVector::ForwardVector;
     FVector GroundAnchor=FVector::ZeroVector;
     FVector2D AnchorPixel=FVector2D::ZeroVector;
-    bool bZoomPin=false, bJump=false;
+    bool bJump=false, bPitchEye=false;
+    FVector2D StartUV=FVector2D(.485,.729);
+    double WristPitch=0, TipGap=0;
     double HandSize=0, WristRoll=0;
     FVector2D TestPointer=FVector2D::ZeroVector;
     double TestArm=0, TestHandSize=0;

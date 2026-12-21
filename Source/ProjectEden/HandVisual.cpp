@@ -46,9 +46,15 @@ void AEdenCamera::LoadHand()
     HandMesh=NewObject<UProceduralMeshComponent>(this,NAME_None,RF_Transient);
     HandMesh->SetupAttachment(RootComponent);
     HandMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    HandMesh->SetCastShadow(false);
+    HandMesh->SetCastShadow(true);
     HandMesh->SetMaterial(0,Skin);
-    HandMesh->CreateMeshSection(0,PointPose,HandIndices,{},UV,{},{},false);
+    TArray<FColor> Colors;
+    for (const FVector& V:OpenPose)
+    {
+        const double Opacity=FMath::SmoothStep(-560.,-390.,V.Z);
+        Colors.Emplace(255,255,255,FMath::RoundToInt(255.*Opacity));
+    }
+    HandMesh->CreateMeshSection(0,PointPose,HandIndices,{},UV,Colors,{},false);
     HandMesh->RegisterComponent();
     UE_LOG(LogTemp,Display,TEXT("EDEN_HAND_MODEL vertices=%d triangles=%d"),PointPose.Num(),HandIndices.Num()/3);
 }
@@ -57,7 +63,7 @@ void AEdenCamera::DrawHand(float Seconds)
 {
     if (!HandMesh) return;
     const bool Carry=Held!=INDEX_NONE;
-    const double Alpha=1.-FMath::Exp(-Seconds*19.);
+    const double Alpha=1.-FMath::Exp(-Seconds*28.);
     GripAlpha+=((Carry ? 1. : 0.)-GripAlpha)*Alpha;
     DragAlpha+=((bDrag && !Carry ? 1. : 0.)-DragAlpha)*Alpha;
     HoverAlpha+=((Hover!=INDEX_NONE && !Carry && !bDrag ? 1. : 0.)-HoverAlpha)*Alpha;
@@ -66,7 +72,7 @@ void AEdenCamera::DrawHand(float Seconds)
     for (int32 I=0; I<PointPose.Num(); ++I)
     {
         FVector V=FMath::Lerp(IdlePose[I],OpenPose[I],Wiggle);
-        V=FMath::Lerp(V,PointPose[I],.97);
+        V=FMath::Lerp(V,PointPose[I],.28);
         V=FMath::Lerp(V,HoverPose[I],HoverAlpha);
         V=FMath::Lerp(V,DragPose[I],DragAlpha);
         HandVertices.Add(FMath::Lerp(V,GripPose[I],GripAlpha));
@@ -91,25 +97,47 @@ void AEdenCamera::DrawHand(float Seconds)
     }
     const FVector Eye=GetActorLocation();
     const double Distance=FMath::Max(100.,FVector::Distance(Target,Eye));
-    // Keep the fingertip on the pick ray and the wrist clear of nearby slopes.
-    const double Depth=FMath::Min(Distance*.67,850.);
-    // The projected size eases towards a readable silhouette at island scale.
-    const double DesiredSize=.068+.325/(1.+FMath::Pow(Distance/2850.,1.04));
-    HandSize=HandSize>0 ? FMath::Lerp(HandSize,DesiredSize,1.-FMath::Exp(-Seconds*14.)) : DesiredSize;
     const FVector Sight=(Target-Eye).GetSafeNormal();
-    const double Scale=Depth*Sight.Dot(GetActorForwardVector())*HandSize/580.;
-    FRotator Rotation=GetActorRotation();
-    Rotation.Pitch-=25.+GripAlpha*37.;
-    const double Speed=MouseStep.X/(Screen.Y*FMath::Max(.001f,Seconds));
-    WristRoll=FMath::Lerp(WristRoll,FMath::Clamp(Speed*6.,-9.,9.),1.-FMath::Exp(-Seconds*12.));
-    Rotation.Roll+=WristRoll-GripAlpha*12.;
+    const double Axial=Sight.Dot(GetActorForwardVector());
+    const double DesiredSize=.055+.20/(1.+FMath::Pow(Distance/2500.,1.16));
+    HandSize=HandSize>0 ? FMath::Lerp(HandSize,DesiredSize,1.-FMath::Exp(-Seconds*24.)) : DesiredSize;
+    const double Scale=Distance*Axial*HandSize/580.;
+    // Let the wrist follow motion while the index responds on the current frame.
+    const FVector2D Speed=MouseStep/(Screen.Y*FMath::Max(.001f,Seconds));
+    WristRoll=FMath::Lerp(WristRoll,FMath::Clamp(Speed.X*13.,-16.,16.),Alpha);
+    WristPitch=FMath::Lerp(WristPitch,FMath::Clamp(Speed.Y*10.,-10.,10.),Alpha);
     const double Bottom=FMath::SmoothStep(.80,.99,Pointer.Y/Screen.Y);
-    // Tilt the wrist in screen space without displacing the index finger.
     const double Right=FMath::SmoothStep(.82,.99,Pointer.X/Screen.X);
-    const double Angle=(1.-GripAlpha)*(21.+Bottom*125.-Right*95.);
-    const FQuat Pose=FQuat(GetActorForwardVector(),FMath::DegreesToRadians(Angle))*Rotation.Quaternion();
-    FVector Anchor=HandVertices[75];
-    Anchor=FMath::Lerp(Anchor,FVector(185,142,-182),GripAlpha);
-    FVector Location=Eye+Sight*Depth-Pose.RotateVector(Anchor*Scale);
+    const double Yaw=GetActorRotation().Yaw;
+    const double Pitch=FMath::Clamp(-GetActorRotation().Pitch,0.,90.);
+    const FQuat GroundPose=FRotator(-101.-Pitch*.14+WristPitch,
+        Yaw-14.+WristRoll+Right*70.,WristRoll*.4).Quaternion();
+    const FQuat GripPoseRotation=FRotator(-Pitch-62.,Yaw,-12.).Quaternion();
+    FQuat Pose=FQuat::Slerp(GroundPose,GripPoseRotation,GripAlpha);
+    Pose=FQuat(GetActorForwardVector(),FMath::DegreesToRadians(Bottom*125.*(1.-GripAlpha)))*Pose;
+    const FVector Anchor=FMath::Lerp(HandVertices[75],FVector(185,142,-182),GripAlpha);
+    // Keep the contact point at the actual world hit. Only lift for terrain
+    // under the moving palm, not as a fraction of camera distance.
+    const auto& Grid=Island->Grid;
+    auto FloorAt=[&](FVector Point)
+    {
+        const auto XY=Grid.SourceXY(Point);
+        return 100.*FMath::Max(Grid.Sea,Grid.Ground(XY.X,XY.Y));
+    };
+    HandMesh->SetCastShadow(Distance<22000. && (Carry || Target.Z-FloorAt(Target)<250.));
+    const double Gap=FMath::Lerp(9.,2.,DragAlpha);
+    double Raise=Gap;
+    if (!Carry && Target.Z-FloorAt(Target)<50.)
+    {
+        for (const auto& V:HandVertices)
+        {
+            const FVector P=Target+Pose.RotateVector((V-Anchor)*Scale);
+            Raise=FMath::Max(Raise,FloorAt(P)+2.-P.Z);
+        }
+    }
+    Raise=FMath::Min(Raise,Gap+(1.-DragAlpha)*FMath::Min(15.,Scale*54.))*(1.-GripAlpha);
+    const FVector Tip=Target+FVector::UpVector*Raise;
+    TipGap=Tip.Z-FloorAt(Tip);
+    const FVector Location=Tip-Pose.RotateVector(Anchor*Scale);
     HandMesh->SetWorldTransform(FTransform(Pose,Location,FVector(Scale)));
 }
