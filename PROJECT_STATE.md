@@ -1,6 +1,6 @@
-# Project Eden · 0.2.1 · The First Island
+# Project Eden · 0.2.2 · The First Island
 
-Stan z 21 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/Dletkiewicz/project-eden), main, poprzedni tag v0.2.0. Punkt odniesienia BW-Light-Tools 0.4.0, HEAD 1554891. Następna sesja powinna zacząć od git status i git log -1 oraz [listy priorytetów](ROADMAP.md).
+Stan z 21 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/Dletkiewicz/project-eden), main, poprzedni tag v0.2.1. Punkt odniesienia BW-Light-Tools 0.4.0, HEAD 1554891. Następna sesja powinna zacząć od git status i git log -1 oraz [listy priorytetów](ROADMAP.md).
 
 ## Start na tym komputerze
 
@@ -8,7 +8,13 @@ Stan z 21 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/
 - Edytor UE 5.9.0 otwiera ProjectEden.uproject, mapa /Game/Generated/FirstIsland. Po Play użyj 1–4, WASD, Q/E, R/F i kółka. [Sterowanie](README.md) i [odtwarzanie po sklonowaniu](Docs/Build.md).
 - Dane z gry pozostają na dysku lokalnym. Oryginał, Light i zapisy nie są celami zapisu. BW-Light-Tools pozostał czysty. Kod jest niezależny od OpenBlack. Zależności i wersje podano w Docs/Formats.md oraz Docs/Build.md.
 
-## 0.2.1 · Model i sterowanie dłonią
+## 0.2.2 · Kamera i skala dłoni
+
+Przy przeciąganiu i zoomie HandInput.cpp zapamiętuje miejsce trafienia i koryguje położenie kamery na jego płaszczyźnie. Zmiany odległości są interpolowane logarytmicznie. HandVisual.cpp korzysta z odległości do celu, głębokości względem kamery i czasu klatki. Punkt odniesienia to lokalne ilustracje porad Data/tips.bik (klatki 7, 12 i 14, licząc od zera). Różne pozy i brak danych kamery nie pozwalają wyznaczyć krzywej oryginału. Do porównania w następnej sesji pozostają czas reakcji na identyczny ruch, położenie palców przy trzymaniu obiektów różnych wielkości oraz krawędzie ekranu.
+
+Wyniki 0.2.2 z 21 grudnia 2026. Testy Pythona 31/31. Edytor EDEN_EDITOR_READY. UnrealEditor -game i Win64 Development 1920 × 1080 przeszły Tour. Po wcześniejszym błędzie przy długiej klatce zapisu obrazu test liczy odstęp od wysłania zwolnienia PPM. W obu próbach carry=1 i released=1. Pakiet przeszedł próbę rzutu, lądowania i resetu. Po ruchu kamery o 14,898 m błąd kierunku wyniósł 0,000° w precyzji logu, po zoomie 0,008°. Wysokości rzutu dłoni w pięciu kadrach przy długościach ramienia 19,6 / 83 / 241 / 501 / 2630 m wyniosły 209 / 125 / 95 / 71 / 60 px. Przy równoczesnej pracy drugiej instancji mediana wyniosła 15,41 ms, p95 24,90 ms. Nie jest to pomiar wydajności w izolacji. Podczas ręcznego sprawdzania okna utracono fokus. Nie potwierdzono pełnej sekwencji fizycznego wejścia. Logi i obrazy zapisano w Saved/Milestone-0.2.2.
+
+## Archiwum 0.2.1 · Model i sterowanie dłonią
 
 Dłoń jest widoczna od startu. Po 5 kliknij głaz PPM, puść i przesuń mysz. Ponowny PPM odkłada, przytrzymanie z zamachem rzuca. LPM przeciąga teren. Tools/hand.py i Tools/hand_anim.py pobierają model neutralny, skórę i pozy. Po aktualizacji starszej kopii wykonaj Prepare, Package i Tour. Na ekranie dłoń powstaje w czasie gry.
 

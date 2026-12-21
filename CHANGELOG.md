@@ -1,5 +1,11 @@
 # Historia zmian
 
+## 0.2.2 · 2026-12-21 · Kamera i skala dłoni
+
+- Przeciąganie terenu zachowuje punkt uchwytu, a kółko myszy przybliża wybrane miejsce. Prędkość obrotu uwzględnia rozdzielczość.
+- Zmieniono ułożenie palców i nadgarstka oraz płynną zmianę wielkości dłoni od zbliżenia do panoramy.
+- Tour mierzy błąd kierunku po przeciąganiu i przybliżaniu oraz rozmiar rzutu siatki dłoni na ekran.
+
 ## 0.2.1 · 2026-12-21 · Dłoń gracza
 
 - Dodano widoczny od startu model neutralnej dłoni z teksturą i pozami z danych gracza.

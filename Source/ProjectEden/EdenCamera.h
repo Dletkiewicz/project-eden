@@ -34,6 +34,10 @@ private:
     void ReadPointer(APlayerController* PC,float Seconds);
     void CenterPointer();
     void TracePointer();
+    FVector PointerRay(FVector2D Pixel) const;
+    void PinGround(float Seconds);
+    void ZoomAtPointer(double Wheel);
+    void CheckNavigation(APlayerController* PC,float Seconds);
     void Action(bool bDown);
     void SteerFlight(float Seconds);
     UPROPERTY()
@@ -44,7 +48,12 @@ private:
     FVector2D MouseStep=FVector2D::ZeroVector;
     FVector Contact=FVector::ZeroVector;
     FVector Ray=FVector::ForwardVector;
-    FVector2D DragAnchor=FVector2D::ZeroVector;
+    FVector GroundAnchor=FVector::ZeroVector;
+    FVector2D AnchorPixel=FVector2D::ZeroVector;
+    bool bZoomPin=false, bJump=false;
+    double HandSize=0, WristRoll=0;
+    FVector2D TestPointer=FVector2D::ZeroVector;
+    double TestArm=0, TestHandSize=0;
     double GripAlpha=0, DragAlpha=0, HoverAlpha=0, ThrowTime=0, ClickAge=10, SwingDistance=0;
     int32 Hover=INDEX_NONE, Flying=INDEX_NONE;
     bool bSwing=false, bDrag=false, bChord=false, bRecenter=true;

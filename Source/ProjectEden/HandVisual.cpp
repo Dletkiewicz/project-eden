@@ -66,7 +66,7 @@ void AEdenCamera::DrawHand(float Seconds)
     for (int32 I=0; I<PointPose.Num(); ++I)
     {
         FVector V=FMath::Lerp(IdlePose[I],OpenPose[I],Wiggle);
-        V=FMath::Lerp(V,PointPose[I],.23);
+        V=FMath::Lerp(V,PointPose[I],.97);
         V=FMath::Lerp(V,HoverPose[I],HoverAlpha);
         V=FMath::Lerp(V,DragPose[I],DragAlpha);
         HandVertices.Add(FMath::Lerp(V,GripPose[I],GripAlpha));
@@ -87,20 +87,29 @@ void AEdenCamera::DrawHand(float Seconds)
     if (Carry)
     {
         auto* Body=Bodies[Held].Get();
-        Target=Body->GetComponentLocation()+GetActorUpVector()*Body->GetScaledSphereRadius()*.72;
+        Target=Body->GetComponentLocation()+GetActorUpVector()*Body->GetScaledSphereRadius()*.47;
     }
     const FVector Eye=GetActorLocation();
     const double Distance=FMath::Max(100.,FVector::Distance(Target,Eye));
     // Keep the fingertip on the pick ray and the wrist clear of nearby slopes.
     const double Depth=FMath::Min(Distance*.67,850.);
-    const double Scale=Depth*FMath::Clamp(7.8/FMath::Sqrt(Distance),.115,.225)/580.;
+    // The projected size eases towards a readable silhouette at island scale.
+    const double DesiredSize=.068+.325/(1.+FMath::Pow(Distance/2850.,1.04));
+    HandSize=HandSize>0 ? FMath::Lerp(HandSize,DesiredSize,1.-FMath::Exp(-Seconds*14.)) : DesiredSize;
+    const FVector Sight=(Target-Eye).GetSafeNormal();
+    const double Scale=Depth*Sight.Dot(GetActorForwardVector())*HandSize/580.;
     FRotator Rotation=GetActorRotation();
     Rotation.Pitch-=25.+GripAlpha*37.;
-    Rotation.Roll+=FMath::Clamp(MouseStep.X*.18,-7.,7.)-GripAlpha*12.;
+    const double Speed=MouseStep.X/(Screen.Y*FMath::Max(.001f,Seconds));
+    WristRoll=FMath::Lerp(WristRoll,FMath::Clamp(Speed*6.,-9.,9.),1.-FMath::Exp(-Seconds*12.));
+    Rotation.Roll+=WristRoll-GripAlpha*12.;
     const double Bottom=FMath::SmoothStep(.80,.99,Pointer.Y/Screen.Y);
-    Rotation.Roll+=Bottom*(Pointer.X<Screen.X*.5 ? -95. : 120.);
+    // Tilt the wrist in screen space without displacing the index finger.
+    const double Right=FMath::SmoothStep(.82,.99,Pointer.X/Screen.X);
+    const double Angle=(1.-GripAlpha)*(21.+Bottom*125.-Right*95.);
+    const FQuat Pose=FQuat(GetActorForwardVector(),FMath::DegreesToRadians(Angle))*Rotation.Quaternion();
     FVector Anchor=HandVertices[75];
     Anchor=FMath::Lerp(Anchor,FVector(185,142,-182),GripAlpha);
-    FVector Location=Eye+(Target-Eye).GetSafeNormal()*Depth-Rotation.RotateVector(Anchor*Scale);
-    HandMesh->SetWorldTransform(FTransform(Rotation,Location,FVector(Scale)));
+    FVector Location=Eye+Sight*Depth-Pose.RotateVector(Anchor*Scale);
+    HandMesh->SetWorldTransform(FTransform(Pose,Location,FVector(Scale)));
 }

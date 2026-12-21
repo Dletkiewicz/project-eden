@@ -25,6 +25,10 @@
 
 - Neutralny model lokalny, pozy palców, przeciąganie terenu, przenoszenie i rzut drugim PPM.
 
+## 0.2.2 · Kamera i skala dłoni
+
+- Kalibracja względem lokalnych kadrów porad, zoom do wskazanego miejsca i test przeciągania.
+
 ## Kolejne prace nad interakcją
 
 - Dokładniejsze bryły zabawek i skał, reakcje na zderzenia, wypór oraz porównanie animacji dłoni klatka po klatce.

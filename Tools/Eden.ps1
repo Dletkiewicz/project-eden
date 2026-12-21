@@ -46,9 +46,17 @@ function Test-EdenTour {
     $process=Start-Process -FilePath $gameExe -PassThru -Wait -WindowStyle Hidden -ArgumentList "-windowed -ResX=1920 -ResY=1080 -ForceRes -RenderOffscreen -EdenTour -unattended -NoSound -abslog=""$log"""
     $markers=Select-String -LiteralPath $log -CaseSensitive -Pattern 'EDEN_|Error:|Failed to compile'
     $markers.Line
-    if ($process.ExitCode -ne 0 -or !($markers.Line -match 'EDEN_CONTROLS PASS') -or !($markers.Line -match 'EDEN_POINTER PASS') -or
+    if ($process.ExitCode -ne 0 -or !($markers.Line -match 'EDEN_CONTROLS PASS') -or !($markers.Line -match 'EDEN_POINTER PASS') -or !($markers.Line -match 'EDEN_NAVIGATION PASS') -or
         !($markers.Line -match 'EDEN_HAND_MODEL vertices=141 triangles=169') -or !($markers.Line -match 'EDEN_OPENING PASS') -or !($markers.Line -match 'EDEN_HAND_COLLISION PASS') -or !($markers.Line -match 'EDEN_TOUR 1920x1080') -or ($markers.Line -match 'Error:|Failed to compile') -or
         @($markers.Line -match 'EDEN_SHOT').Count -ne 5) { throw "Check $log" }
+    $heights=@{}
+    foreach ($line in $markers.Line) {
+        if ($line -match 'EDEN_SCALE view=(\d+) .*height=([0-9.]+)') {
+            $heights[$Matches[1]]=[double]$Matches[2]
+        }
+    }
+    if ($heights.Count -ne 5 -or $heights['4'] -le $heights['1'] -or $heights['1'] -le $heights['0'] -or
+        $heights['0'] -le $heights['2'] -or $heights['2'] -lt 40) { throw "Unexpected hand scale in $log" }
     foreach ($index in @("Eden0","Eden1","Eden2","Eden3","Eden4","HandGrip","HandThrow","OpeningGrip")) {
         $shot=Get-Item -LiteralPath "$root\Builds\Windows\ProjectEden\Saved\Screenshots\Windows\${index}.png"
         if ($shot.Length -lt 1024 -or $shot.LastWriteTime -lt $started) { throw "Missing or stale image $shot" }

@@ -28,6 +28,8 @@ UE_59_ROOT lub parametr -EngineRoot wskazuje katalog UE_5.9 nad Engine. Domyśln
 | Play | Uruchamia lokalny build w oknie. |
 | Tour | Test spakowanego EXE bez widocznego okna w 1920 × 1080 z D3D12. Raport w Saved/win64-tour.log, pięć ujęć wyspy oraz HandGrip, HandThrow i OpeningGrip w Builds/Windows/ProjectEden/Saved/Screenshots/Windows. |
 
+Tour sprawdza EDEN_POINTER, EDEN_DRAG i EDEN_NAVIGATION. W teście kontroler UE dostaje zdarzenia myszy, skrypt przesuwa wskazanie i wywołuje zoom o trzy kroki. Błąd kierunku po ustaleniu widoku musi być mniejszy niż 0,6°. EDEN_SCALE mierzy obwiednię wierzchołków dłoni w pikselach. Test wymaga malejącej wysokości między widokami 4, 1, 0 i 2 oraz minimum 40 px w panoramie. To kryteria regresji Eden. Dodatkowo sprawdź ręcznie fizyczne wejście w Play.
+
 Po zmianach w importowanych teksturach ponów Import i Assets. Po zmianach C++ ponów Build. Następnie Package i Tour. Nie uruchamiaj dwóch kompilacji równocześnie. Kod 10 przy ConflictingInstance oznacza zajęty mutex UnrealBuildTool. Sprawdź wcześniejsze komunikaty przed zmianami SDK.
 
 ## Kontrola widoku edytora

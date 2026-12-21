@@ -8,7 +8,7 @@
 #include "GameFramework/PlayerController.h"
 #include "InputKeyEventArgs.h"
 #include "Components/InstancedStaticMeshComponent.h"
-#include "DrawDebugHelpers.h"
+#include "ProceduralMeshComponent.h"
 
 AEdenMode::AEdenMode()
 {
@@ -104,7 +104,7 @@ void AEdenCamera::UpdatePose(float Seconds)
 {
     double Blend=1-FMath::Exp(-9.*Seconds);
     Focus+=(DesiredFocus-Focus)*Blend;
-    Arm+=(DesiredArm-Arm)*Blend;
+    Arm*=FMath::Pow(DesiredArm/Arm,Blend);
     Tilt+=(DesiredTilt-Tilt)*Blend;
     Azimuth+=(DesiredAzimuth-Azimuth)*Blend;
     const auto& Grid=Island->Grid;
@@ -132,55 +132,7 @@ void AEdenCamera::Tick(float Seconds)
         DrawHand(Seconds);
         return;
     }
-    if (bCheckInput)
-    {
-        Age+=Seconds;
-        auto Send=[&](FKey Key,EInputEvent Event)
-        {
-            PC->InputKey(FInputKeyEventArgs(GetWorld()->GetGameViewport()->Viewport,
-                FInputDeviceId::CreateFromInternalId(0),Key,Event,FPlatformTime::Cycles64()));
-        };
-        if (Age>=1.f && TestPhase==0)
-        {
-            const bool Passed=Focus.Y>2530 && Arm<470 && Azimuth<68 && Tilt>21 && MinClearance>=2.59;
-            UE_LOG(LogTemp,Display,TEXT("EDEN_CONTROLS %s focus=%.1f,%.1f arm=%.1f yaw=%.1f tilt=%.1f"),
-                Passed ? TEXT("PASS") : TEXT("FAIL"),Focus.X,Focus.Y,Arm,Azimuth,Tilt);
-            for (auto Key:{EKeys::W,EKeys::PageUp,EKeys::E,EKeys::R}) Send(Key,IE_Released);
-            Send(EKeys::Six,IE_Pressed);
-            TestPhase=1;
-        }
-        else if (TestPhase==1 && Age>1.15f)
-        {
-            Send(EKeys::Six,IE_Released);
-            // Left limestone in the opening view, measured at 1600 x 900.
-            Pointer=FVector2D(Screen.X*409./1600.,Screen.Y*303./900.);
-            Send(EKeys::RightMouseButton,IE_Pressed);
-            TestPhase=2;
-        }
-        else if (TestPhase==2)
-        {
-            Send(EKeys::RightMouseButton,IE_Released);
-            TestPhase=3;
-        }
-        else if (TestPhase==3 && Age>1.65f)
-        {
-            bTestOK=Held!=INDEX_NONE && !bSwing;
-            FScreenshotRequest::RequestScreenshot(TEXT("OpeningGrip.png"),false,false);
-            Send(EKeys::RightMouseButton,IE_Pressed);
-            TestPhase=4;
-        }
-        else if (TestPhase==4)
-        {
-            Send(EKeys::RightMouseButton,IE_Released);
-            TestPhase=5;
-        }
-        else if (TestPhase==5 && Age>2.f)
-        {
-            UE_LOG(LogTemp,Display,TEXT("EDEN_POINTER %s"),bTestOK && Held==INDEX_NONE ? TEXT("PASS") : TEXT("FAIL"));
-            FPlatformMisc::RequestExit(false);
-            return;
-        }
-    }
+    if (bCheckInput) CheckNavigation(PC,Seconds);
     auto Key=[PC](FKey K){ return PC->IsInputKeyDown(K) ? 1. : 0.; };
     if (PC->WasInputKeyJustPressed(EKeys::Escape)) PC->ConsoleCommand(TEXT("quit"));
     if (PC->WasInputKeyJustPressed(EKeys::One)) View(0);
@@ -200,22 +152,15 @@ void AEdenCamera::Tick(float Seconds)
     if (PC->WasInputKeyJustPressed(EKeys::SpaceBar)) DesiredTilt=42.;
     DesiredTilt=FMath::Clamp(DesiredTilt+Seconds*45*(Key(EKeys::R)-Key(EKeys::F)),7.,85.);
     double Wheel=PC->GetInputAnalogKeyState(EKeys::MouseWheelAxis);
-    DesiredArm=FMath::Clamp(DesiredArm*FMath::Exp(-Wheel*.19+Seconds*(Key(EKeys::PageDown)-Key(EKeys::PageUp))),4.,2700.);
+    if (Key(EKeys::W)+Key(EKeys::S)+Key(EKeys::A)+Key(EKeys::D)+Key(EKeys::Q)+Key(EKeys::E)>0) bZoomPin=false;
+    ZoomAtPointer(Wheel);
+    DesiredArm=FMath::Clamp(DesiredArm*FMath::Exp(Seconds*(Key(EKeys::PageDown)-Key(EKeys::PageUp))),4.,2700.);
     DesiredFocus.X=FMath::Clamp(DesiredFocus.X,900.,3580.);
     DesiredFocus.Y=FMath::Clamp(DesiredFocus.Y,1380.,3900.);
     UpdatePose(Seconds);
+    PinGround(Seconds);
     const FVector2D Before=Offset;
     TracePointer();
-    const FVector2D Hit=Island->Grid.SourceXY(Contact);
-    if (bDrag && !MouseStep.IsNearlyZero())
-    {
-        DesiredFocus+=DragAnchor-Hit;
-        DesiredFocus.X=FMath::Clamp(DesiredFocus.X,900.,3580.);
-        DesiredFocus.Y=FMath::Clamp(DesiredFocus.Y,1380.,3900.);
-        Focus=DesiredFocus;
-        UpdatePose(0);
-        TracePointer();
-    }
     const FVector2D Next=Island->Grid.SourceXY(Contact)-Focus;
     const bool bMoved=!MouseStep.IsNearlyZero() && !bDrag && !bChord && !Key(EKeys::MiddleMouseButton);
     Offset=bMoved ? Before : Next;
@@ -237,6 +182,19 @@ void AEdenCamera::Tour(float Seconds)
     {
         const int32 Preset=(Shot+4)%5;
         FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Eden%d.png"),Preset),false,false);
+        if (HandMesh)
+        {
+            FBox2D Rect(ForceInit);
+            auto* PC=CastChecked<APlayerController>(GetController());
+            for (const FVector& V:HandVertices)
+            {
+                FVector2D Pixel;
+                if (PC->ProjectWorldLocationToScreen(HandMesh->GetComponentTransform().TransformPosition(V),Pixel))
+                    Rect+=Pixel;
+            }
+            UE_LOG(LogTemp,Display,TEXT("EDEN_SCALE view=%d arm=%.1fm width=%.1f height=%.1f"),
+                Preset,Arm,Rect.GetSize().X,Rect.GetSize().Y);
+        }
         UE_LOG(LogTemp,Display,TEXT("EDEN_SHOT %d %s"),Preset,*GetActorLocation().ToString());
         ++Shot;
     }
@@ -282,4 +240,102 @@ double AEdenCamera::LiftAt(FVector Position) const
         Extra=FMath::Max(Extra,(Box.Max.Z+80-Position.Z)*Weight*.01);
     }
     return Extra;
+}
+
+void AEdenCamera::CheckNavigation(APlayerController* PC,float Seconds)
+{
+    Age+=Seconds;
+    auto Send=[&](FKey Key,EInputEvent Event)
+    {
+        PC->InputKey(FInputKeyEventArgs(GetWorld()->GetGameViewport()->Viewport,
+            FInputDeviceId::CreateFromInternalId(0),Key,Event,FPlatformTime::Cycles64()));
+    };
+    if (Age>=1.f && TestPhase==0)
+    {
+        const bool Passed=Focus.Y>2530 && Arm<470 && Azimuth<68 && Tilt>21 && MinClearance>=2.59;
+        UE_LOG(LogTemp,Display,TEXT("EDEN_CONTROLS %s focus=%.1f,%.1f arm=%.1f yaw=%.1f tilt=%.1f"),
+            Passed ? TEXT("PASS") : TEXT("FAIL"),Focus.X,Focus.Y,Arm,Azimuth,Tilt);
+        for (auto Key:{EKeys::W,EKeys::PageUp,EKeys::E,EKeys::R}) Send(Key,IE_Released);
+        Send(EKeys::Six,IE_Pressed);
+        TestPhase=1;
+    }
+    else if (TestPhase==1 && Age>1.15f)
+    {
+        Send(EKeys::Six,IE_Released);
+        // Left limestone in the opening view, measured at 1600 x 900.
+        Pointer=FVector2D(Screen.X*409./1600.,Screen.Y*303./900.);
+        Send(EKeys::RightMouseButton,IE_Pressed);
+        TestPhase=2;
+    }
+    else if (TestPhase==2)
+    {
+        Send(EKeys::RightMouseButton,IE_Released);
+        TestPhase=3;
+    }
+    else if (TestPhase==3 && Age>1.65f)
+    {
+        bTestOK=Held!=INDEX_NONE && !bSwing;
+        FScreenshotRequest::RequestScreenshot(TEXT("OpeningGrip.png"),false,false);
+        Send(EKeys::RightMouseButton,IE_Pressed);
+        TestPhase=4;
+    }
+    else if (TestPhase==4)
+    {
+        Send(EKeys::RightMouseButton,IE_Released);
+        TestPhase=5;
+        TestTime=0;
+    }
+    else if (TestPhase==5)
+    {
+        // Screenshot encoding can take longer than the entire release interval.
+        // Wait for input dispatch relative to the release, not to the start of the tour.
+        TestTime+=Seconds;
+        if (TestTime<.2f || (Held!=INDEX_NONE && TestTime<.5f)) return;
+        UE_LOG(LogTemp,Display,TEXT("EDEN_POINTER %s carry=%d released=%d"),
+            bTestOK && Held==INDEX_NONE ? TEXT("PASS") : TEXT("FAIL"),bTestOK,Held==INDEX_NONE);
+        View(1);
+        TestPhase=6;
+        TestPointer=Screen*.5;
+        TestTime=0;
+    }
+    else if (TestPhase>=6)
+    {
+        TestTime+=Seconds;
+        if (TestPhase==6 && TestTime>.2)
+        {
+            TestOrigin=GetActorLocation();
+            Send(EKeys::LeftMouseButton,IE_Pressed);
+            TestPhase=7;
+        }
+        else if (TestPhase==7 && TestTime>.3)
+        {
+            TestPointer.X=Screen.X*(.5+.09*FMath::Clamp((TestTime-.3)/.35,0.,1.));
+            if (TestTime>.9)
+            {
+                const double Travel=(TestOrigin-GetActorLocation()).Size();
+                const double Miss=FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(
+                    (GroundAnchor-GetActorLocation()).GetSafeNormal().Dot(PointerRay(Pointer)),-1.,1.)));
+                bTestOK=Travel>100 && Miss<.6;
+                UE_LOG(LogTemp,Display,TEXT("EDEN_DRAG travelCm=%.1f missDeg=%.3f"),Travel,Miss);
+                Send(EKeys::LeftMouseButton,IE_Released);
+                TestPhase=8;
+            }
+        }
+        else if (TestPhase==8 && TestTime>1.1)
+        {
+            TestArm=Arm;
+            TestHandSize=HandSize;
+            ZoomAtPointer(3.);
+            TestPhase=9;
+        }
+        else if (TestPhase==9 && TestTime>2.)
+        {
+            const double Miss=FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(
+                (GroundAnchor-GetActorLocation()).GetSafeNormal().Dot(PointerRay(Pointer)),-1.,1.)));
+            bTestOK&=Arm<TestArm*.7 && HandSize>TestHandSize && Miss<.6;
+            UE_LOG(LogTemp,Display,TEXT("EDEN_NAVIGATION %s zoom=%.3f sizeRatio=%.3f missDeg=%.3f"),
+                bTestOK ? TEXT("PASS") : TEXT("FAIL"),Arm/TestArm,HandSize/TestHandSize,Miss);
+            FPlatformMisc::RequestExit(false);
+        }
+    }
 }
