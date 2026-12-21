@@ -11,7 +11,8 @@ bool AEdenCamera::CheckHand(float Seconds)
     if (TestPhase==0)
     {
         HandView();
-        TestItem=Nearest();
+        TracePointer();
+        TestItem=Hover;
         if (TestItem==INDEX_NONE)
         {
             UE_LOG(LogTemp,Error,TEXT("EDEN_HAND_COLLISION FAIL no target"));
@@ -20,7 +21,9 @@ bool AEdenCamera::CheckHand(float Seconds)
         auto& Item=Island->Items[TestItem];
         const FVector P=Item.Bounds.GetCenter();
         bTestOK=P.Z+LiftAt(P)*100>Item.Bounds.Max.Z;
-        Grab(TestItem);
+        Action(true);
+        Action(false);
+        bTestOK&=Held==TestItem && HandMesh!=nullptr;
         TestPhase=1;
         TestTime=0;
     }
@@ -34,7 +37,7 @@ bool AEdenCamera::CheckHand(float Seconds)
     {
     case 1:
         Aim(Seconds,FVector2D::ZeroVector);
-        DrawHand();
+
         if (TestTime>.9)
         {
             bTestOK&=Body->IsSimulatingPhysics() && FMath::Abs(Clearance-300)<10;
@@ -46,7 +49,8 @@ bool AEdenCamera::CheckHand(float Seconds)
     case 2:
         if (TestTime>.15)
         {
-            Release();
+            Action(true);
+            Action(false);
             bTestOK&=Body->GetPhysicsLinearVelocity().IsNearlyZero(1.);
             Advance();
         }
@@ -90,8 +94,10 @@ bool AEdenCamera::CheckHand(float Seconds)
         Aim(Seconds,FVector2D::ZeroVector);
         if (TestTime>.8)
         {
+            Action(true);
             Aim(.06f,FVector2D(0,1.4));
-            Release();
+            SwingDistance=48;
+            Action(false);
             FVector V=Body->GetPhysicsLinearVelocity();
             bTestOK&=V.Y<-500 && V.Z>100 && V.Size()<=2451;
             TestOrigin=P;
@@ -116,7 +122,7 @@ bool AEdenCamera::CheckHand(float Seconds)
             bTestOK&=Reset;
             UE_LOG(LogTemp,Display,TEXT("EDEN_FLICK travelCm=%.1f waterReset=%d reset=%d"),TestOrigin.Y-P.Y,WaterReset,Reset);
             UE_LOG(LogTemp,Display,TEXT("EDEN_HAND_COLLISION %s"),bTestOK ? TEXT("PASS") : TEXT("FAIL"));
-            bHand=false;
+
             return true;
         }
         break;

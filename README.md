@@ -1,4 +1,4 @@
-# Project Eden · 0.2.0 — The First Island
+# Project Eden · 0.2.1 — The First Island
 
 Prywatny prototyp UE 5.9 dla Windows. Pierwszą wyspę można oglądać z góry i z bliska. Mapa ładuje teren, zabudowania i punkty drzew z lokalnej instalacji Black & White. Scena nie zawiera kampanii, mieszkańców ani symulacji chowańca.
 
@@ -8,30 +8,25 @@ Na przygotowanym komputerze uruchom **Play.cmd**. Otwiera wersję Development w 
 
 | Klawisze | Działanie |
 |---|---|
-| WASD lub przeciągnięcie środkowym przyciskiem | Przesuwanie punktu obserwacji |
-| Lewy Shift | Szybszy ruch klawiaturą |
-| Prawy przycisk i ruch myszy | Obrót i nachylenie |
-| Q / E, R / F | Obrót, nachylenie |
+| Mysz | Wskaż miejsce palcem dłoni widocznej od startu |
+| LPM + ruch | Chwyć i przeciągnij teren. Przy krawędzi obróć lub pochyl kamerę |
+| Podwójny LPM | Przenieś punkt obserwacji |
+| Wciśnięte kółko + ruch | Obrót i nachylenie |
+| LPM + PPM + ruch | Obrót i zoom |
 | Kółko, Page Up / Page Down | Zmiana odległości |
-| 1 / 2 / 3 / 4 | Zatoka, wioska, panorama, dolina palm |
-| 6 | Powrót do kadru nauki przesuwania widoku (Drag) |
-| 5 | Ustaw widok na obiekt i włącz dłoń |
-| H | Włącz lub wyłącz tryb dłoni |
-| Ruch myszy w trybie dłoni | Przesuń biały znacznik. Złoty pierścień wskazuje wybrany obiekt |
-| Przytrzymany LPM | Podnieś głaz lub zabawkę. Przenieś myszą albo WASD |
-| Kółko podczas chwytu | Zmień wysokość nad ziemią w zakresie 0,2–8 m |
-| Puszczenie LPM | Po zatrzymaniu upuść, po szybkim ruchu myszą rzuć w kierunku gestu |
-| Spacja podczas chwytu | Rzuć do przodu zgodnie z kierunkiem kamery |
-| Backspace | Przywróć początkowe pozycje wszystkich przenoszonych obiektów |
-| Esc | Wyjście z gry |
-
-Dłoń wybiera najbliższy dostępny obiekt w promieniu 5 m od białego znacznika. Złote punkty pokazują przybliżony tor rzutu spacją, zielone tor rzutu gestem. Podgląd pomija opór i przeszkody. Po kontakcie z wodą obiekt wraca na swoje miejsce. Zmiany dotyczą tylko bieżącej sesji.
-
-Domyślnie teren zachowuje płaszczyzny z LND. Uruchomienie `Play.cmd -EdenSmooth` włącza łagodniejsze przejścia między węzłami. [Zakres zgodności z Land1](Docs/Fidelity.md).
+| Spacja | Przywróć nachylenie kamery |
+| WASD, Shift, Q/E, R/F | Przesuwanie, przyspieszenie, obrót i nachylenie |
+| 1 / 2 / 3 / 4 / 6 | Zatoka, wioska, panorama, dolina palm i samouczek |
+| 5 | Ustaw widok na głaz |
+| PPM na przedmiocie | Chwyć i puść przycisk. Przedmiot pozostaje w dłoni |
+| Ponowny PPM | Odłóż przedmiot |
+| Ponowny PPM z zamachem | Przytrzymaj, przesuń mysz i puść w ruchu. Podczas wznoszenia skieruj tor w bok ruchem myszy |
+| Backspace | Przywróć początkowe pozycje przedmiotów |
+| Esc | Wyjście |
 
 ### Pierwszy rzut
 
-Naciśnij **5**, przytrzymaj **LPM** i zaczekaj, aż głaz uniesie się nad ziemią. Naciśnij **spację**, obserwuj lot, a następnie naciśnij **Backspace**, żeby powtórzyć próbę. Przy rzucie myszą puść LPM jeszcze podczas zamachu. Żeby położyć przedmiot delikatnie, obniż go kółkiem i zatrzymaj mysz na pół sekundy przed puszczeniem.
+W widoku startowym wybierz mały kamień po lewej lub naciśnij **5** i kliknij głaz prawym przyciskiem, puść i przesuń mysz. Przytrzymaj ponownie **PPM**, wykonaj zamach i puść podczas ruchu. Zmiany dotyczą bieżącej sesji. Po kontakcie z wodą obiekt wraca na swoje miejsce.
 
 ## Po sklonowaniu
 

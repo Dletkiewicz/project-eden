@@ -18,10 +18,6 @@ FVector Center(const FSceneItem& Item)
     return Item.Original.TransformPosition(Item.Group->GetStaticMesh()->GetBoundingBox().GetCenter());
 }
 
-void Ring(UWorld* World,FVector P,double R,FColor Color)
-{
-    DrawDebugCircle(World,P,R,40,Color,false,-1,0,3,FVector::ForwardVector,FVector::RightVector,false);
-}
 }
 
 void AEdenCamera::InitHand()
@@ -61,9 +57,9 @@ void AEdenCamera::HandView()
         Arm=DesiredArm=32;
         Tilt=DesiredTilt=42;
         Azimuth=DesiredAzimuth=-165;
-        TargetHeight=1.8;
+        TargetHeight=Item.Bounds.GetCenter().Z*.01-Island->Grid.Ground(Focus.X,Focus.Y);
         Lift=0;
-        bHand=true;
+        CenterPointer();
         UpdatePose(0);
         return;
     }
@@ -72,21 +68,6 @@ void AEdenCamera::HandView()
 FVector2D AEdenCamera::HandPoint() const
 {
     return Focus+Offset;
-}
-
-int32 AEdenCamera::Nearest() const
-{
-    const FVector2D AimPoint=HandPoint();
-    FVector Point=Island->Grid.World(AimPoint.X,AimPoint.Y,0);
-    int32 Best=INDEX_NONE;
-    double Distance=500.*500.;
-    for (const auto& Pair:Bodies)
-    {
-        if (!Pair.Value.IsValid()) continue;
-        const double D=FVector::DistSquared2D(Point,Pair.Value->GetComponentLocation());
-        if (D<Distance) { Best=Pair.Key; Distance=D; }
-    }
-    return Best;
 }
 
 void AEdenCamera::Grab(int32 Index)
@@ -102,6 +83,7 @@ void AEdenCamera::Grab(int32 Index)
         P.Z=MinZ;
         Body->SetWorldLocation(P,false,nullptr,ETeleportType::TeleportPhysics);
     }
+    Flying=INDEX_NONE;
     Held=Index;
     Gesture=FVector2D::ZeroVector;
     CarryHeight=3;
@@ -116,7 +98,7 @@ void AEdenCamera::Aim(float Seconds,FVector2D Delta)
 {
     if (Seconds<=0) return;
     const FVector2D Before=Offset;
-    Offset=(Offset+Delta).GetClampedToMaxSize(FMath::Clamp(Arm*.4,2.,18.));
+    Offset+=Delta;
     // Mouse velocity alone drives flicks. Camera panning should never launch a rock.
     Gesture+=((Offset-Before)/Seconds-Gesture)*(1.-FMath::Exp(-Seconds/.085));
     if (Held==INDEX_NONE) return;
@@ -139,7 +121,7 @@ FVector AEdenCamera::LaunchVelocity(bool bForward) const
     if (bForward) return FRotator(26,-Azimuth,0).Vector()*1550;
     if (Gesture.Size()<4.) return FVector::ZeroVector;
     const double Speed=FMath::Clamp(Gesture.Size()*95.,550.,2450.);
-    return FVector(Gesture.X,-Gesture.Y,Gesture.Size()*.46).GetSafeNormal()*Speed;
+    return FVector(Gesture.X,-Gesture.Y,Gesture.Size()*FMath::Clamp(Gesture.Size()*.032,.16,.78)).GetSafeNormal()*Speed;
 }
 
 void AEdenCamera::Release(bool bForward,bool bGentle)
@@ -147,6 +129,9 @@ void AEdenCamera::Release(bool bForward,bool bGentle)
     if (Held==INDEX_NONE) return;
     auto* Body=Bodies[Held].Get();
     const FVector V=bGentle ? FVector::ZeroVector : LaunchVelocity(bForward);
+    Flying=V.IsNearlyZero() ? INDEX_NONE : Held;
+    ThrowTime=0;
+    bSwing=false;
     Body->SetEnableGravity(true);
     Body->SetPhysicsLinearVelocity(V);
     Body->SetPhysicsAngularVelocityInRadians((FVector::UpVector^V)*(.35/Body->GetScaledSphereRadius()));
@@ -168,6 +153,8 @@ void AEdenCamera::ResetBody(int32 Index)
 void AEdenCamera::Restore()
 {
     Held=INDEX_NONE;
+    CenterPointer();
+    Flying=INDEX_NONE;
     Gesture=Offset=FVector2D::ZeroVector;
     for (const auto& Pair:Bodies) ResetBody(Pair.Key);
 }
@@ -194,33 +181,5 @@ void AEdenCamera::SyncBodies()
         Pose.AddToTranslation(-Pose.TransformVector(Item.Group->GetStaticMesh()->GetBoundingBox().GetCenter()));
         PoseItem(Item,Pose);
         if (Pair.Key!=Held && !Body->RigidBodyIsAwake()) Body->SetSimulatePhysics(false);
-    }
-}
-
-void AEdenCamera::DrawHand()
-{
-    const auto& Grid=Island->Grid;
-    const FVector2D XY=HandPoint();
-    const double Floor=FMath::Max(Grid.Ground(XY.X,XY.Y),Grid.Sea);
-    const FVector P=Grid.World(XY.X,XY.Y,Floor+.14);
-    const int32 Pick=Held==INDEX_NONE ? Nearest() : Held;
-    const FColor Gold(255,190,50), Mint(60,255,190);
-    Ring(GetWorld(),P,FMath::Clamp(Arm*1.35,22.,95.),FColor::White);
-    if (Pick==INDEX_NONE) return;
-    auto* Body=Bodies[Pick].Get();
-    const FVector Start=Body->GetComponentLocation();
-    Ring(GetWorld(),Start,Body->GetScaledSphereRadius()*1.35,Held==INDEX_NONE ? Gold : Mint);
-    if (Held==INDEX_NONE) return;
-    DrawDebugLine(GetWorld(),P,Start,Mint,false,-1,0,2);
-    const FVector Flick=LaunchVelocity(false);
-    const FVector V=Flick.IsNearlyZero() ? LaunchVelocity(true) : Flick;
-    for (int32 I=1; I<=36; ++I)
-    {
-        const double T=I*.06;
-        FVector Q=Start+V*T;
-        Q.Z+=.5*GetWorld()->GetGravityZ()*T*T;
-        const FVector2D Sample=Grid.SourceXY(Q);
-        if (Q.Z<100.*FMath::Max(Grid.Sea,Grid.Ground(Sample.X,Sample.Y))+Body->GetScaledSphereRadius()) break;
-        DrawDebugPoint(GetWorld(),Q,6,Flick.IsNearlyZero() ? Gold : Mint);
     }
 }

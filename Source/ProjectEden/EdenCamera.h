@@ -23,14 +23,32 @@ public:
 private:
     void View(int32 Index);
     void UpdatePose(float Seconds);
-    int32 Nearest() const;
     void InitHand();
     void HandView();
     void Grab(int32 Index);
     void Aim(float Seconds, FVector2D Delta);
     void Release(bool bForward=false, bool bGentle=false);
     void SyncBodies();
-    void DrawHand();
+    void LoadHand();
+    void DrawHand(float Seconds);
+    void ReadPointer(APlayerController* PC,float Seconds);
+    void CenterPointer();
+    void TracePointer();
+    void Action(bool bDown);
+    void SteerFlight(float Seconds);
+    UPROPERTY()
+    TObjectPtr<class UProceduralMeshComponent> HandMesh;
+    TArray<FVector> OpenPose,IdlePose,GripPose,PointPose,DragPose,HoverPose,HandVertices,HandNormals;
+    TArray<int32> HandIndices;
+    FVector2D Pointer=FVector2D::ZeroVector, Screen=FVector2D(1600,900);
+    FVector2D MouseStep=FVector2D::ZeroVector;
+    FVector Contact=FVector::ZeroVector;
+    FVector Ray=FVector::ForwardVector;
+    FVector2D DragAnchor=FVector2D::ZeroVector;
+    double GripAlpha=0, DragAlpha=0, HoverAlpha=0, ThrowTime=0, ClickAge=10, SwingDistance=0;
+    int32 Hover=INDEX_NONE, Flying=INDEX_NONE;
+    bool bSwing=false, bDrag=false, bChord=false, bRecenter=true;
+    int32 Edge=0;
     FVector LaunchVelocity(bool bForward) const;
     FVector2D HandPoint() const;
     void ResetBody(int32 Index);
@@ -46,7 +64,7 @@ private:
     bool CheckHand(float Seconds);
     double LiftAt(FVector Position) const;
     int32 Held=INDEX_NONE;
-    bool bHand=false;
+
     double Lift=0, TargetHeight=1.8;
     FVector OpeningEye, OpeningTarget;
     void Tour(float Seconds);

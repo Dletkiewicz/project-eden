@@ -21,7 +21,7 @@ function Invoke-EdenCommand([string]$Program,[string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "$Program exited with $LASTEXITCODE" }
 }
 function Invoke-EdenImport {
-    foreach ($tool in 'inventory','terrain','land1','props') {
+    foreach ($tool in 'inventory','terrain','land1','props','hand') {
         Invoke-EdenCommand python @("Tools/$tool.py",'--game',$Game)
     }
     Invoke-EdenCommand python @('Tools/trees.py','--game',$Game)
@@ -46,10 +46,10 @@ function Test-EdenTour {
     $process=Start-Process -FilePath $gameExe -PassThru -Wait -WindowStyle Hidden -ArgumentList "-windowed -ResX=1920 -ResY=1080 -ForceRes -RenderOffscreen -EdenTour -unattended -NoSound -abslog=""$log"""
     $markers=Select-String -LiteralPath $log -CaseSensitive -Pattern 'EDEN_|Error:|Failed to compile'
     $markers.Line
-    if ($process.ExitCode -ne 0 -or !($markers.Line -match 'EDEN_CONTROLS PASS') -or
-        !($markers.Line -match 'EDEN_OPENING PASS') -or !($markers.Line -match 'EDEN_HAND_COLLISION PASS') -or !($markers.Line -match 'EDEN_TOUR 1920x1080') -or ($markers.Line -match 'Error:|Failed to compile') -or
+    if ($process.ExitCode -ne 0 -or !($markers.Line -match 'EDEN_CONTROLS PASS') -or !($markers.Line -match 'EDEN_POINTER PASS') -or
+        !($markers.Line -match 'EDEN_HAND_MODEL vertices=141 triangles=169') -or !($markers.Line -match 'EDEN_OPENING PASS') -or !($markers.Line -match 'EDEN_HAND_COLLISION PASS') -or !($markers.Line -match 'EDEN_TOUR 1920x1080') -or ($markers.Line -match 'Error:|Failed to compile') -or
         @($markers.Line -match 'EDEN_SHOT').Count -ne 5) { throw "Check $log" }
-    foreach ($index in @("Eden0","Eden1","Eden2","Eden3","Eden4","HandGrip","HandThrow")) {
+    foreach ($index in @("Eden0","Eden1","Eden2","Eden3","Eden4","HandGrip","HandThrow","OpeningGrip")) {
         $shot=Get-Item -LiteralPath "$root\Builds\Windows\ProjectEden\Saved\Screenshots\Windows\${index}.png"
         if ($shot.Length -lt 1024 -or $shot.LastWriteTime -lt $started) { throw "Missing or stale image $shot" }
     }

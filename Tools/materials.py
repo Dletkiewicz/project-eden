@@ -112,6 +112,27 @@ def material(name, kind):
         raise RuntimeError("Save failed " + name)
 
 
+def hand_material():
+    name = "M_Hand"
+    path = DEST + "/" + name
+    m = assets.load_asset(path) if assets.does_asset_exist(path) else tools.create_asset(
+        name, DEST, u.Material, u.MaterialFactoryNew())
+    edit.delete_all_material_expressions(m)
+    m.set_editor_property("two_sided", True)
+    skin = edit.create_material_expression(m, u.MaterialExpressionTextureSample, -650, 0)
+    skin.set_editor_property("texture", load_texture(ROOT.parent / "Saved/Hand.tga", "HandSkin"))
+    fill = edit.create_material_expression(m, u.MaterialExpressionMultiply, -300, 160)
+    fill.set_editor_property("const_b", 0.21)
+    if not (edit.connect_material_property(skin, "", prop.MP_BASE_COLOR)
+            and edit.connect_material_expressions(skin, "", fill, "A")
+            and edit.connect_material_property(fill, "", prop.MP_EMISSIVE_COLOR)):
+        raise RuntimeError("Hand material connections")
+    edit.recompile_material(m)
+    if not assets.save_loaded_asset(m, False):
+        raise RuntimeError("Hand material save")
+
+
+hand_material()
 material("M_Highlands", "land")
 material("M_Lagoon", "ocean")
 material("M_Grove", "props")

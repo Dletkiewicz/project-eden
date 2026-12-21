@@ -1,6 +1,6 @@
-# Project Eden · 0.2.0 · The First Island
+# Project Eden · 0.2.1 · The First Island
 
-Stan z 20 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/Dletkiewicz/project-eden), main, poprzedni tag v0.1.2. Punkt odniesienia BW-Light-Tools 0.4.0, HEAD 1554891. Następna sesja powinna zacząć od git status i git log -1 oraz [listy priorytetów](ROADMAP.md).
+Stan z 21 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/Dletkiewicz/project-eden), main, poprzedni tag v0.2.0. Punkt odniesienia BW-Light-Tools 0.4.0, HEAD 1554891. Następna sesja powinna zacząć od git status i git log -1 oraz [listy priorytetów](ROADMAP.md).
 
 ## Start na tym komputerze
 
@@ -8,7 +8,13 @@ Stan z 20 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/
 - Edytor UE 5.9.0 otwiera ProjectEden.uproject, mapa /Game/Generated/FirstIsland. Po Play użyj 1–4, WASD, Q/E, R/F i kółka. [Sterowanie](README.md) i [odtwarzanie po sklonowaniu](Docs/Build.md).
 - Dane z gry pozostają na dysku lokalnym. Oryginał, Light i zapisy nie są celami zapisu. BW-Light-Tools pozostał czysty. Kod jest niezależny od OpenBlack. Zależności i wersje podano w Docs/Formats.md oraz Docs/Build.md.
 
-## 0.2.0 · Fizyka dłoni
+## 0.2.1 · Model i sterowanie dłonią
+
+Dłoń jest widoczna od startu. Po 5 kliknij głaz PPM, puść i przesuń mysz. Ponowny PPM odkłada, przytrzymanie z zamachem rzuca. LPM przeciąga teren. Tools/hand.py i Tools/hand_anim.py pobierają model neutralny, skórę i pozy. Po aktualizacji starszej kopii wykonaj Prepare, Package i Tour. Na ekranie dłoń powstaje w czasie gry.
+
+Testy 0.2.1: 31/31, EDEN_EDITOR_READY, UnrealEditor -game i Win64 Tour z EDEN_POINTER PASS, EDEN_HAND_COLLISION PASS i EDEN_CONTROLS PASS. Do 50 obiektów dodano 3 małe skały wapienne, w tym kamień po lewej na starcie. Zrzuty i logi w Saved/Milestone-0.2.1. Test położenia kursora korzysta z kontrolera UE. Brakuje porównania czasowego z oryginałem.
+
+## Archiwum 0.2.0 · Fizyka dłoni
 
 - EdenHand.cpp steruje chwytem, rzutem i synchronizacją z Chaos. Scenery.cpp dodaje obwiednie wybranych przeszkód. EdenIsland.cpp włącza kolizję powierzchni lądu podczas gry. Powrót do stanu początkowego przez Backspace, bez zapisów na dysku.
 - Próba ręczna w [README](README.md). HandCheck.cpp wykonuje test rozłożony na kolejne klatki w ramach Tour. Na czas kompilacji i testów używaj jednego procesu UE naraz przy małej ilości wolnej pamięci.

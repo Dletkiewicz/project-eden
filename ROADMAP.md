@@ -21,9 +21,13 @@
 
 - Chwyt i rzut głazami oraz zabawkami z użyciem sfer Chaos, kontakt z terenem i reset w wodzie.
 
+## 0.2.1 · Dłoń
+
+- Neutralny model lokalny, pozy palców, przeciąganie terenu, przenoszenie i rzut drugim PPM.
+
 ## Kolejne prace nad interakcją
 
-- Dokładniejsze bryły zabawek i skał, reakcje na zderzenia, wypór oraz model dłoni.
+- Dokładniejsze bryły zabawek i skał, reakcje na zderzenia, wypór oraz porównanie animacji dłoni klatka po klatce.
 - Oddzielić dane symulacji, polecenia gracza i odtwarzalny zapis Eden. Zweryfikować cykl zapis–odczyt.
 
 ## Następne etapy

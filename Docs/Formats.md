@@ -9,9 +9,13 @@ W badanej instalacji raport objął 1009 plików. Pole `support` wskazuje zastos
 | Zasób | Ustalenie i zakres |
 |---|---|
 | 9 LND | Konwersja jednej zweryfikowanej rewizji Land1. [Geometria, warstwy i EDN1](Terrain.md). |
-| 1 G3D, 228 osobnych L3D | AllMeshes.g3d ma 222 sekcje, w tym INFO i MESHES. Wszystkie osobne L3D mają sygnaturę L3D0. Importer obiektów używa wybranych siatek osadzonych w archiwum oraz nazw z AllMeshes.h. Osobne pliki i szkielety pozostają poza sceną. |
+| 1 G3D, 228 osobnych L3D | AllMeshes.g3d ma 222 sekcje, w tym INFO i MESHES. Wszystkie osobne L3D mają sygnaturę L3D0. Importer obiektów używa wybranych siatek osadzonych w archiwum oraz nazw z AllMeshes.h. Dłoń gracza korzysta z osobnego modelu i szkieletu. |
 | 2 DAT | W Scripts/info.dat sekcja Info ma 582 022 bajty. Konwerter wiąże rekordy obiektów ze skryptu z siatkami. BW-Light-Tools/Learning/build.ps1 rozpoznaje w tej rewizji również tabele nauki. Eden ich nie zmienia. Plik w Scripts/Dance ma inny układ. |
 | 9 skryptów map TXT | Sześć skryptów Land i trzy Playgrounds zawierają odwołania do LND. W Land1 zliczono 2342 wiersze przypominające wywołania. Konwerter pozycji odczytuje wybrane budynki, obiekty statyczne, elementy otoczenia i drzewa. Nie symuluje tych poleceń. |
+
+## Dłoń gracza
+
+Tools/hand.py odczytuje Data/CreatureMesh/Hand_Boned_Base2.l3d (141 wierzchołków, 169 trójkątów, 22 kości) i Data/hand.raw (64 × 64 RGB). Tools/hand_anim.py pobiera wybrane pozy z Data/CTR/hh.HBN z wykorzystaniem hndspec5.txt. Procedura dotyczy rozpoznanej wersji danych. Własna interpretacja obrotów i interpolacja wybranych póz nie gwarantują zgodności czasowej z animacją gry. Wyniki lokalne to Content/Local/Hand.json i Saved/Hand.tga.
 
 ## Metadane do kolejnych etapów
 

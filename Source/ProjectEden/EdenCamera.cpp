@@ -50,9 +50,15 @@ void AEdenCamera::BeginPlay()
     OpeningEye=Point(TEXT("eye"));
     OpeningTarget=Point(TEXT("target"));
     InitHand();
+    LoadHand();
     View(4);
     if (auto* PC=Cast<APlayerController>(GetController()))
-        PC->SetInputMode(FInputModeGameOnly());
+    {
+        PC->bShowMouseCursor=true;
+        PC->DefaultMouseCursor=EMouseCursor::None;
+        PC->CurrentMouseCursor=EMouseCursor::None;
+        PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways));
+    }
 }
 
 void AEdenCamera::View(int32 Index)
@@ -64,6 +70,7 @@ void AEdenCamera::View(int32 Index)
         {1805,2525,501,74,19}, {1780,2685,83,56,22},
         {2170,2540,2630,86,67}, {1700,2290,241,30,8}
     };
+    CenterPointer();
     FView V;
     TargetHeight=1.8;
     if (Index==4)
@@ -118,15 +125,58 @@ void AEdenCamera::Tick(float Seconds)
     APlayerController* PC=Cast<APlayerController>(GetController());
     if (!Island || !PC) return;
     SyncBodies();
-    if (bTour) { Tour(Seconds); return; }
+    if (bTour)
+    {
+        Tour(Seconds);
+        TracePointer();
+        DrawHand(Seconds);
+        return;
+    }
     if (bCheckInput)
     {
         Age+=Seconds;
-        if (Age>=1.f)
+        auto Send=[&](FKey Key,EInputEvent Event)
+        {
+            PC->InputKey(FInputKeyEventArgs(GetWorld()->GetGameViewport()->Viewport,
+                FInputDeviceId::CreateFromInternalId(0),Key,Event,FPlatformTime::Cycles64()));
+        };
+        if (Age>=1.f && TestPhase==0)
         {
             const bool Passed=Focus.Y>2530 && Arm<470 && Azimuth<68 && Tilt>21 && MinClearance>=2.59;
             UE_LOG(LogTemp,Display,TEXT("EDEN_CONTROLS %s focus=%.1f,%.1f arm=%.1f yaw=%.1f tilt=%.1f"),
                 Passed ? TEXT("PASS") : TEXT("FAIL"),Focus.X,Focus.Y,Arm,Azimuth,Tilt);
+            for (auto Key:{EKeys::W,EKeys::PageUp,EKeys::E,EKeys::R}) Send(Key,IE_Released);
+            Send(EKeys::Six,IE_Pressed);
+            TestPhase=1;
+        }
+        else if (TestPhase==1 && Age>1.15f)
+        {
+            Send(EKeys::Six,IE_Released);
+            // Left limestone in the opening view, measured at 1600 x 900.
+            Pointer=FVector2D(Screen.X*409./1600.,Screen.Y*303./900.);
+            Send(EKeys::RightMouseButton,IE_Pressed);
+            TestPhase=2;
+        }
+        else if (TestPhase==2)
+        {
+            Send(EKeys::RightMouseButton,IE_Released);
+            TestPhase=3;
+        }
+        else if (TestPhase==3 && Age>1.65f)
+        {
+            bTestOK=Held!=INDEX_NONE && !bSwing;
+            FScreenshotRequest::RequestScreenshot(TEXT("OpeningGrip.png"),false,false);
+            Send(EKeys::RightMouseButton,IE_Pressed);
+            TestPhase=4;
+        }
+        else if (TestPhase==4)
+        {
+            Send(EKeys::RightMouseButton,IE_Released);
+            TestPhase=5;
+        }
+        else if (TestPhase==5 && Age>2.f)
+        {
+            UE_LOG(LogTemp,Display,TEXT("EDEN_POINTER %s"),bTestOK && Held==INDEX_NONE ? TEXT("PASS") : TEXT("FAIL"));
             FPlatformMisc::RequestExit(false);
             return;
         }
@@ -139,50 +189,45 @@ void AEdenCamera::Tick(float Seconds)
     if (PC->WasInputKeyJustPressed(EKeys::Four)) View(3);
     if (PC->WasInputKeyJustPressed(EKeys::Six)) View(4);
     if (PC->WasInputKeyJustPressed(EKeys::BackSpace)) Restore();
-    if (PC->WasInputKeyJustPressed(EKeys::H))
-    {
-        Release(false,true);
-        Offset=FVector2D::ZeroVector;
-        bHand=!bHand;
-    }
     if (PC->WasInputKeyJustPressed(EKeys::Five)) HandView();
     const double Speed=FMath::Clamp(Arm*.75,7.,680.)*Seconds*(1+Key(EKeys::LeftShift)*1.8);
-    float DX,DY;
-    PC->GetInputMouseDelta(DX,DY);
+    ReadPointer(PC,Seconds);
     FVector2D Forward(1,0);
     Forward=Forward.GetRotated(Azimuth);
     const FVector2D Right(Forward.Y,-Forward.X);
     DesiredFocus+=Speed*(Forward*(Key(EKeys::W)-Key(EKeys::S))+Right*(Key(EKeys::D)-Key(EKeys::A)));
-    if (Key(EKeys::MiddleMouseButton))
-        DesiredFocus-=(Right*DX+Forward*DY)*Arm*.00125;
     DesiredAzimuth-=Seconds*78*(Key(EKeys::E)-Key(EKeys::Q));
-    if (Key(EKeys::RightMouseButton))
-    {
-        DesiredAzimuth-=DX*.24;
-        DesiredTilt-=DY*.2;
-    }
+    if (PC->WasInputKeyJustPressed(EKeys::SpaceBar)) DesiredTilt=42.;
     DesiredTilt=FMath::Clamp(DesiredTilt+Seconds*45*(Key(EKeys::R)-Key(EKeys::F)),7.,85.);
     double Wheel=PC->GetInputAnalogKeyState(EKeys::MouseWheelAxis);
-    if (Held!=INDEX_NONE)
-    {
-        CarryHeight=FMath::Clamp(CarryHeight+Wheel*.55,.2,8.);
-        Wheel=0;
-    }
     DesiredArm=FMath::Clamp(DesiredArm*FMath::Exp(-Wheel*.19+Seconds*(Key(EKeys::PageDown)-Key(EKeys::PageUp))),4.,2700.);
     DesiredFocus.X=FMath::Clamp(DesiredFocus.X,900.,3580.);
     DesiredFocus.Y=FMath::Clamp(DesiredFocus.Y,1380.,3900.);
     UpdatePose(Seconds);
-    if (bHand)
+    const FVector2D Before=Offset;
+    TracePointer();
+    const FVector2D Hit=Island->Grid.SourceXY(Contact);
+    if (bDrag && !MouseStep.IsNearlyZero())
     {
-        const double Scale=FMath::Clamp(Arm*.00115,.01,.055);
-        const FVector2D Delta=Key(EKeys::RightMouseButton) || Key(EKeys::MiddleMouseButton)
-            ? FVector2D::ZeroVector : (Right*DX+Forward*DY)*Scale;
-        if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)) Grab(Nearest());
-        Aim(Seconds,Delta);
-        if (PC->WasInputKeyJustPressed(EKeys::SpaceBar)) Release(true);
-        else if (!Key(EKeys::LeftMouseButton)) Release();
-        DrawHand();
+        DesiredFocus+=DragAnchor-Hit;
+        DesiredFocus.X=FMath::Clamp(DesiredFocus.X,900.,3580.);
+        DesiredFocus.Y=FMath::Clamp(DesiredFocus.Y,1380.,3900.);
+        Focus=DesiredFocus;
+        UpdatePose(0);
+        TracePointer();
     }
+    const FVector2D Next=Island->Grid.SourceXY(Contact)-Focus;
+    const bool bMoved=!MouseStep.IsNearlyZero() && !bDrag && !bChord && !Key(EKeys::MiddleMouseButton);
+    Offset=bMoved ? Before : Next;
+    Aim(Seconds,Next-Offset);
+    if (!bChord)
+    {
+        if (PC->WasInputKeyJustPressed(EKeys::RightMouseButton)) Action(true);
+        if (bSwing) SwingDistance+=MouseStep.Size();
+        if (PC->WasInputKeyJustReleased(EKeys::RightMouseButton)) Action(false);
+    }
+    SteerFlight(Seconds);
+    DrawHand(Seconds);
 }
 
 void AEdenCamera::Tour(float Seconds)
@@ -214,6 +259,7 @@ void AEdenCamera::Tour(float Seconds)
             Samples[Samples.Num()*95/100],MinClearance);
         bTour=false;
         bCheckInput=true;
+        TestPhase=0;
         Age=0;
         View(0);
         auto* PC=CastChecked<APlayerController>(GetController());

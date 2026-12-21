@@ -1,5 +1,11 @@
 # Historia zmian
 
+## 0.2.1 · 2026-12-21 · Dłoń gracza
+
+- Dodano widoczny od startu model neutralnej dłoni z teksturą i pozami z danych gracza.
+- Powiązano położenie palca z myszą, chwyt i rzut z PPM, przeciąganie terenu z LPM oraz obrót z wciśniętym kółkiem.
+- Dodano kontrolę importu i test zachowania chwytu po puszczeniu PPM.
+
 ## 0.2.0 · 2026-12-20 · Fizyka dłoni
 
 - Włączono symulację Chaos dla chwytanych głazów i zabawek, grawitację, kolizje i obrót podczas lotu.

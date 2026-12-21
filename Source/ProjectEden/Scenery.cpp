@@ -143,8 +143,10 @@ void AEdenIsland::Scenery()
             Entry.Index=I;
             Entry.Original=(*Transforms)[I];
             Entry.Bounds=Model->GetBoundingBox().TransformBy(Entry.Original.ToMatrixWithScale());
-            Entry.bLoose=bLoose;
-            if (bSolid)
+            // Only the small loose limestone pieces in the tutorial valley.
+            Entry.bLoose=bLoose || (Name==TEXT("MSH_O_ROCK_LIMESTONE") &&
+                Entry.Original.GetScale3D().GetMax()<1.2);
+            if (bSolid && !Entry.bLoose)
             {
                 // Keep the box aligned with the mesh, especially for diagonal fences.
                 const FBox Local=Model->GetBoundingBox();

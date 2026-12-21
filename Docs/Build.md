@@ -26,7 +26,7 @@ UE_59_ROOT lub parametr -EngineRoot wskazuje katalog UE_5.9 nad Engine. Domyśln
 | Editor | Otwiera projekt z mapą FirstIsland. Kamera gry jest aktywna po Play. |
 | Package | BuildCookRun Win64 Development, wynik w Builds/Windows. Wymaga przygotowanych danych i aktualnego modułu edytora. |
 | Play | Uruchamia lokalny build w oknie. |
-| Tour | Test spakowanego EXE bez widocznego okna w 1920 × 1080 z D3D12. Raport w Saved/win64-tour.log, pięć ujęć wyspy i dwa obrazy chwytu oraz rzutu w Builds/Windows/ProjectEden/Saved/Screenshots/Windows. |
+| Tour | Test spakowanego EXE bez widocznego okna w 1920 × 1080 z D3D12. Raport w Saved/win64-tour.log, pięć ujęć wyspy oraz HandGrip, HandThrow i OpeningGrip w Builds/Windows/ProjectEden/Saved/Screenshots/Windows. |
 
 Po zmianach w importowanych teksturach ponów Import i Assets. Po zmianach C++ ponów Build. Następnie Package i Tour. Nie uruchamiaj dwóch kompilacji równocześnie. Kod 10 przy ConflictingInstance oznacza zajęty mutex UnrealBuildTool. Sprawdź wcześniejsze komunikaty przed zmianami SDK.
 
