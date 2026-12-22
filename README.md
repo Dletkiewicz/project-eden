@@ -1,4 +1,4 @@
-# Project Eden · 0.2.4 — The Living Hand
+# Project Eden · 0.2.5 — Dłoń i kamienie
 
 Prywatny prototyp UE 5.9 dla Windows. Pierwszą wyspę można oglądać z góry i z bliska. Mapa ładuje teren, zabudowania i punkty drzew z lokalnej instalacji Black & White. Scena nie zawiera kampanii, mieszkańców ani symulacji chowańca.
 
@@ -19,10 +19,11 @@ Na przygotowanym komputerze uruchom **Play.cmd**. Otwiera wersję Development w 
 | WASD, Shift, Q/E, R/F | Przesuwanie, przyspieszenie, obrót i nachylenie |
 | 1 / 2 / 3 / 4 / 6 | Zatoka, wioska, panorama, dolina palm i samouczek |
 | 5 | Ustaw widok na głaz |
-| PPM na przedmiocie | Chwyć i puść przycisk. Przedmiot pozostaje w dłoni |
+| Krótki PPM na ruchomym głazie | Rozłup go na dwie części. Drobne odłamki można już tylko podnieść |
+| Przytrzymanie PPM przez 0,20 s lub ruch z PPM | Podnieś przedmiot. Puść przycisk, a przedmiot pozostanie w dłoni |
 | Ponowny PPM | Odłóż przedmiot |
 | Ponowny PPM z zamachem | Przytrzymaj, przesuń mysz i puść w ruchu. Podczas wznoszenia skieruj tor w bok ruchem myszy |
-| Backspace | Przywróć początkowe pozycje przedmiotów |
+| Backspace | Przywróć całe głazy i początkowe pozycje przedmiotów |
 | Esc | Wyjście |
 
 ### Dłoń nad wyspą
@@ -31,7 +32,7 @@ Naciśnij **6** i przytrzymaj wskaźnik nieruchomo na piasku. Zwróć uwagę na 
 
 ### Pierwszy rzut
 
-W widoku startowym wybierz mały kamień po lewej lub naciśnij **5** i kliknij głaz prawym przyciskiem, puść i przesuń mysz. Przytrzymaj ponownie **PPM**, wykonaj zamach i puść podczas ruchu. Zmiany dotyczą bieżącej sesji. Po kontakcie z wodą obiekt wraca na swoje miejsce.
+Naciśnij **6**. Krótko stuknij **PPM** w kamień po lewej, aby rozłupać go na dwie części. Przytrzymaj **PPM** na jednej z nich, aż dłoń ją podniesie. Puść przycisk i poruszaj myszą. Chwyt podąża bez opóźnienia, o ile drogi nie blokuje przeszkoda. Dopiero po ponownym przytrzymaniu **PPM** poczujesz opór zamachu. Puść podczas ruchu, by rzucić. Mocne uderzenie po szybkim rzucie również może rozłupać kamień. Krótkie kliknięcie bez zamachu odkłada trzymany przedmiot. Zmiany dotyczą bieżącej sesji. Po kontakcie z wodą obiekt wraca na swoje miejsce.
 
 ## Po sklonowaniu
 

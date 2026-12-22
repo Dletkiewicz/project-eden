@@ -33,6 +33,7 @@ void AEdenCamera::BeginPlay()
     Super::BeginPlay();
     for (TActorIterator<AEdenIsland> It(GetWorld()); It; ++It) { Island=*It; break; }
     if (!Island) Island=GetWorld()->SpawnActor<AEdenIsland>();
+    bRockCheck=FParse::Param(FCommandLine::Get(),TEXT("EdenRock"));
     bLiving=FParse::Param(FCommandLine::Get(),TEXT("EdenLiving"));
     bTour=FParse::Param(FCommandLine::Get(),TEXT("EdenTour"));
     FString Text;
@@ -140,7 +141,7 @@ void AEdenCamera::Tick(float Seconds)
     Super::Tick(Seconds);
     APlayerController* PC=Cast<APlayerController>(GetController());
     if (!Island || !PC) return;
-    if (!bInputReady && !bTour && !bLiving && !bCheckInput)
+    if (!bInputReady && !bTour && !bRockCheck && !bLiving && !bCheckInput)
     {
         bInputReady=true;
         PC->bShowMouseCursor=true;
@@ -149,6 +150,7 @@ void AEdenCamera::Tick(float Seconds)
         PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways));
     }
     SyncBodies();
+    if (bRockCheck) { CheckRock(Seconds); return; }
     if (bLiving) { CheckLivingHand(Seconds); return; }
     if (bTour && FParse::Param(FCommandLine::Get(),TEXT("EdenCompareOnly")))
     {
@@ -192,16 +194,17 @@ void AEdenCamera::Tick(float Seconds)
     PinGround(Seconds);
     const FVector2D Before=Offset;
     TracePointer();
+    const bool Pressed=PC->WasInputKeyJustPressed(EKeys::RightMouseButton);
+    const bool Released=PC->WasInputKeyJustReleased(EKeys::RightMouseButton);
+    // Start the wind-up before processing this tick's motion. Release only
+    // afterwards so a fast flick still includes its final mouse sample.
+    RockInput(Pressed,false,Seconds);
     const FVector2D Next=Island->Grid.SourceXY(Contact)-Focus;
     const bool bMoved=!MouseStep.IsNearlyZero() && !bDrag && !bChord && !Key(EKeys::MiddleMouseButton);
     Offset=bMoved ? Before : Next;
     Aim(Seconds,Next-Offset);
-    if (!bChord)
-    {
-        if (PC->WasInputKeyJustPressed(EKeys::RightMouseButton)) Action(true);
-        if (bSwing) SwingDistance+=MouseStep.Size();
-        if (PC->WasInputKeyJustReleased(EKeys::RightMouseButton)) Action(false);
-    }
+    if (bSwing) SwingDistance+=MouseStep.Size();
+    if (Released) RockInput(false,true,0.f);
     SteerFlight(Seconds);
     DrawHand(Seconds);
 }
@@ -303,7 +306,7 @@ void AEdenCamera::CheckNavigation(APlayerController* PC,float Seconds)
         Send(EKeys::RightMouseButton,IE_Pressed);
         TestPhase=2;
     }
-    else if (TestPhase==2)
+    else if (TestPhase==2 && Age>1.46f)
     {
         Send(EKeys::RightMouseButton,IE_Released);
         TestPhase=3;

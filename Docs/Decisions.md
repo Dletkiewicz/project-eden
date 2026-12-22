@@ -22,3 +22,9 @@ Kamera i dłoń dzielą listę obwiedni instancji w centymetrach. Przy 1749 pozy
 ## 0.2.4 · Lokalna animacja dłoni
 
 Przy 141 wierzchołkach z jedną kością na wierzchołek obliczamy pozycje na CPU. Pozwala to od razu użyć końcowej geometrii do kontroli kontaktu. Nadgarstek pozycjonuje Eden, a oryginalną ścieżkę korzenia zachowujemy do porównań. Podwójne zastosowanie ruchu korzenia przesuwałoby punkt wskazania. Ruch palca i kamery korzysta z bieżącego trafienia. Pozycja przy puszczeniu jest interpolowana w przestrzeni projekcji, żeby ograniczyć skok przy dużej różnicy odległości.
+
+## 0.2.5 · Ruch bez opóźnienia i rozłupywanie
+
+Po puszczeniu przedmiotu dłoń od razu wraca do bieżącej pozycji kursora. Wyłącznie kolejne przytrzymanie PPM uruchamia wygładzanie położenia. Ruch nadgarstka i palców nadal ma własną animację. Poprzedni próg testu panoramy 40 px był sprzeczny z dostarczonymi referencjami. Test skali kontroluje teraz zakres rzutu siatki dla każdego widoku.
+
+Odłamki używają mniejszych, obróconych instancji dostępnej siatki kamienia. Można je ponownie podnosić i rzucać. Nie wykonujemy cięcia geometrii. Progi PPM, prędkości i impulsu ustalono roboczo dla Eden. Zweryfikować ponownie przy zmianie modeli lub kształtów kolizji.

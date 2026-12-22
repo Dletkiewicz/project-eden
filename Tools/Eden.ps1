@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Prepare','Import','Build','Assets','Editor','Play','Package','Test','Tour','Living')]
+    [ValidateSet('Prepare','Import','Build','Assets','Editor','Play','Package','Test','Tour','Living','Rock')]
     [string]$Task='Prepare',
     [string]$Game='C:\Games\Black and White Complete Collection',
     [string]$EngineRoot=$env:UE_59_ROOT
@@ -37,6 +37,20 @@ function New-EdenAssets {
         Invoke-EdenCommand $editorCmd @($project,'-run=pythonscript',"-script=$PSScriptRoot\$tool.py",$mode,'-unattended','-nosplash','-nop4','-NoSound',"-abslog=$log")
         if (!(Select-String -Quiet -LiteralPath $log -Pattern "EDEN_$($tool.ToUpper())_READY") -or
             (Select-String -Quiet -LiteralPath $log -Pattern 'Failed to compile Material')) { throw "Check $log" }
+    }
+}
+function Test-EdenRock {
+    if (!(Test-Path -LiteralPath $gameExe)) { throw 'Run the Package task first.' }
+    $log="$root/Saved/rock-win64.log"
+    $started=Get-Date
+    $process=Start-Process -FilePath $gameExe -PassThru -Wait -WindowStyle Hidden -ArgumentList "-windowed -ResX=1920 -ResY=1080 -ForceRes -RenderOffscreen -EdenRock -UseFixedTimeStep -FPS=60 -unattended -NoSound -abslog=""$log"""
+    $markers=Select-String -LiteralPath $log -CaseSensitive -Pattern 'EDEN_ROCK|Error:|Failed to compile'
+    $markers.Line
+    if ($process.ExitCode -ne 0 -or !($markers.Line -match 'EDEN_ROCK PASS') -or
+        ($markers.Line -match 'Error:|Failed to compile')) { throw "Rock test failed. Check $log" }
+    foreach ($name in 'Tap','Carry','Swing','Split','Pieces','Pickup') {
+        $shot=Get-Item -LiteralPath "$root/Builds/Windows/ProjectEden/Saved/Screenshots/Windows/Rock$name.png"
+        if ($shot.Length -lt 1024 -or $shot.LastWriteTime -lt $started) { throw "Missing or stale image $shot" }
     }
 }
 function Test-EdenLiving {
@@ -83,8 +97,11 @@ function Test-EdenTour {
             $spans[$Matches[1]]=[math]::Max([double]$Matches[2],[double]$Matches[3])
         }
     }
-    if ($spans.Count -ne 5 -or $spans['4'] -le $spans['1'] -or $spans['1'] -le $spans['0'] -or
-        $spans['0'] -le $spans['2'] -or $spans['2'] -lt 40) { throw "Unexpected hand scale in $log" }
+    # The reference silhouette is ~22-25 px at 1080p across distant views.
+    if ($spans.Count -ne 5 -or $spans['4'] -lt 45 -or $spans['4'] -gt 115) { throw "Unexpected close hand scale in $log" }
+    foreach ($view in '0','1','2','3') {
+        if ($spans[$view] -lt 18 -or $spans[$view] -gt 32) { throw "Unexpected hand scale for view $view in $log" }
+    }
     foreach ($index in @("Eden0","Eden1","Eden2","Eden3","Eden4","HandGrip","HandThrow","OpeningGrip")) {
         $shot=Get-Item -LiteralPath "$root\Builds\Windows\ProjectEden\Saved\Screenshots\Windows\${index}.png"
         if ($shot.Length -lt 1024 -or $shot.LastWriteTime -lt $started) { throw "Missing or stale image $shot" }
@@ -106,5 +123,6 @@ try {
         }
         Tour { Test-EdenTour }
         Living { Test-EdenLiving }
+        Rock { Test-EdenRock }
     }
 } finally { Pop-Location }

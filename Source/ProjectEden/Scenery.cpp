@@ -146,6 +146,7 @@ void AEdenIsland::Scenery()
             // Only the small loose limestone pieces in the tutorial valley.
             Entry.bLoose=bLoose || (Name==TEXT("MSH_O_ROCK_LIMESTONE") &&
                 Entry.Original.GetScale3D().GetMax()<1.2);
+            Entry.bRock=Entry.bLoose && !Name.Contains(TEXT("TOY_"));
             if (bSolid && !Entry.bLoose)
             {
                 // Keep the box aligned with the mesh, especially for diagonal fences.

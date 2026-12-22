@@ -39,6 +39,11 @@
 - Animacja palców i nadgarstka na szkielecie, kontakt z terenem i stabilizacja wyboru przedmiotu.
 - Powtarzalny test Living przy trzech krokach symulacji i lokalne nagranie w UE.
 
+## 0.2.5 · Dłoń i kamienie
+
+- Kalibracja rozmiaru według dwóch zrzutów, osobna dynamika przenoszenia i zamachu.
+- Interaktywne odłamki, maksymalnie trzy poziomy podziału oraz test Rock.
+
 ## Kolejne prace nad interakcją
 
 - Porównać nagrania gestów z oryginału i Eden. Zmierzyć ustawienie dłoni nad grzbietami, na prawo od środka widoku i powyżej horyzontu.

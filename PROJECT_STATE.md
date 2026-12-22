@@ -1,6 +1,6 @@
-# Project Eden · 0.2.4 · The Living Hand
+# Project Eden · 0.2.5 · Dłoń i kamienie
 
-Stan z 22 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/Dletkiewicz/project-eden), main, poprzedni tag v0.2.3. Punkt odniesienia BW-Light-Tools 0.4.0, HEAD 1554891. Następna sesja powinna zacząć od git status i git log -1 oraz [listy priorytetów](ROADMAP.md).
+Stan z 22 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/Dletkiewicz/project-eden), main, poprzedni tag v0.2.4. Punkt odniesienia BW-Light-Tools 0.4.0, HEAD 1554891. Następna sesja powinna zacząć od git status i git log -1 oraz [listy priorytetów](ROADMAP.md).
 
 ## Start na tym komputerze
 
@@ -8,7 +8,19 @@ Stan z 22 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/
 - Edytor UE 5.9.0 otwiera ProjectEden.uproject, mapa /Game/Generated/FirstIsland. Po Play użyj 1–4, WASD, Q/E, R/F i kółka. [Sterowanie](README.md) i [odtwarzanie po sklonowaniu](Docs/Build.md).
 - Dane z gry pozostają na dysku lokalnym. Oryginał, Light i zapisy nie są celami zapisu. BW-Light-Tools pozostał czysty. Kod jest niezależny od OpenBlack. Zależności i wersje podano w Docs/Formats.md oraz Docs/Build.md.
 
-## 0.2.4 · The Living Hand
+## 0.2.5 · Dłoń i kamienie
+
+W 1080p docelowy rozmiar oddalonej dłoni wynosi około 22–25 px. Na dwóch referencjach użytkownika pomarańczowa część zajmowała w przybliżeniu 18 × 20 px przy wysokości 879 px i 18 × 19 px przy 913 px. Porównujemy obwiednię geometrii z orientacyjną obwiednią barwy przy podobnym oddaleniu. Brak identycznych parametrów kamer.
+
+Na ruchomym głazie stuknij PPM, aby go rozłupać, lub przytrzymaj PPM przez 0,20 s, żeby go podnieść. Zwykłe przenoszenie reaguje od razu. Opór włącza drugie przytrzymanie. Backspace przywraca scenę. Wskazówki z lokalnego InfoScript2 i przebieg throwrock.hnd pomogły rozróżnić gesty. Progi i stałe są kalibracją Eden. Testy Pythona 33/33. Kompilacja modułu edytora i próba Rock w UnrealEditor -game przeszły.
+
+W pakiecie 1080p zmierzono dłuższy bok obwiedni 53,6 px na starcie, 22,5 px nad wioską i 23,2 px w panoramie. W 0.2.4 było to odpowiednio 174,0, 98,2 i 49,9 px. Tour potwierdził dotychczasowe wartości RMS dla 1100 próbek kamery oraz poprawne przeciąganie i zoom. Jednorazowy pomiar 1080p poza ekranem dał medianę 3,92 ms i p95 6,79 ms.
+
+Rock w Win64 przy 60 Hz. Maksymalne odchylenie położenia kotwicy chwytu od wskaźnika na badanym odcinku wyniosło 0,005 px. Podczas szybkiego zamachu różnica osiągnęła 90,27 px. Ta próba mierzy geometrię w grze, bez opóźnień sprzętowych. Łagodne odłożenie zachowało kamień. Rzut z prędkością 24,5 m/s zakończył się podziałem po 46,29 m. Ponowny chwyt, trzy poziomy podziału, blokada czwartego poziomu i reset przeszły. Na stromiźnie, przy niskiej kamerze i przeszkodach promień może nie trafić w osiągalne położenie dla trzymanej bryły. Odłamki wykorzystują mniejsze obrócone siatki źródłowe. Nieruchome urwiska i zabawki nie podlegają podziałowi.
+
+Sprawdzono edytor, UnrealEditor -game, pakiet Win64 i zadania Rock, Tour oraz Living (30, 60, 120 Hz). W oknie 960 × 540 stuknięcie PPM na lewym głazie samouczka utworzyło dwa toczące się odłamki, Backspace przywrócił pierwotny głaz. Przytrzymanie PPM i rzut przeszły próby automatyczne. Narzędzie do obsługi okna nie potrafi przeciągać PPM. Pliki w Saved/Milestone-0.2.5 zawierają logi, porównanie HandScale.png (góra 0.2.4, dół 0.2.5) i Split.png. Kolejną kalibrację wykonać na podstawie oceny gracza, zwłaszcza dla zamachu, przeszkód i kątów bliskich horyzontowi.
+
+## Archiwum 0.2.4 · The Living Hand
 
 Importer odczytuje 18 ścieżek z 60 klatkami dla 22 kości. Przeszły 33 testy Pythona. Po aktualizacji z 0.2.3 uruchom `python Tools/hand.py`, Build i Package. Zmienił się wymagany schemat lokalnego Hand.json. Materiał oraz tekstura pozostają zgodne. Algorytm ruchu kamery i krzywa skali dłoni pozostały bez zmian.
 

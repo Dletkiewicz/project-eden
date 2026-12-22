@@ -11,7 +11,7 @@ class AEdenController : public APlayerController
     GENERATED_BODY()
 public:
     virtual bool InputKey(const FInputKeyEventArgs& Params) override;
-    TOptional<FVector2D> PressPixel;
+    TOptional<FVector2D> PressPixel, RightPressPixel;
 };
 
 UCLASS()
@@ -40,12 +40,25 @@ private:
     void Release(bool bForward=false, bool bGentle=false);
     void SyncBodies();
     void LoadHand();
+    void CheckRock(float Seconds);
+    bool bRockCheck=false;
+    void RockInput(bool Pressed,bool Released,float Seconds);
+    int32 TapRock=INDEX_NONE;
+    FVector2D TapPixel=FVector2D::ZeroVector;
+    double TapTime=0;
+    void ArmRockThrow(int32 Index);
+    bool SplitRock(int32 Index);
+    void RestoreRocks();
+    void AddLooseBody(int32 Index);
+    void UpdateLooseMesh(int32 Index);
+    UFUNCTION()
+    void RockHit(UPrimitiveComponent* HitComponent,AActor* OtherActor,UPrimitiveComponent* OtherComp,
+        FVector NormalImpulse,const FHitResult& Hit);
     void CheckLivingHand(float Seconds);
     bool bLiving=false;
     TSharedPtr<struct FEdenHandRig> HandRig;
     FQuat ContactTilt=FQuat::Identity;
     FVector CameraWeights=FVector::ZeroVector;
-    FVector LastGripPoint=FVector::ZeroVector;
     double HandTime=0;
     void DrawHand(float Seconds);
     void ReadPointer(APlayerController* PC,float Seconds);
@@ -91,6 +104,7 @@ private:
     TMap<int32,TWeakObjectPtr<class USphereComponent>> Bodies;
     FVector2D Offset=FVector2D::ZeroVector, Gesture=FVector2D::ZeroVector;
     double CarryHeight=3;
+    static constexpr double GripTop=.68;
     int32 TestItem=INDEX_NONE, TestPhase=0;
     FVector TestOrigin=FVector::ZeroVector;
     double TestHeight=0, TestRange=0;

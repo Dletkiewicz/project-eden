@@ -8,10 +8,10 @@
 
 bool AEdenController::InputKey(const FInputKeyEventArgs& Params)
 {
-    if (Params.Key==EKeys::LeftMouseButton && Params.Viewport &&
+    if ((Params.Key==EKeys::LeftMouseButton || Params.Key==EKeys::RightMouseButton) && Params.Viewport &&
         (Params.Event==IE_Pressed || Params.Event==IE_DoubleClick))
     {
-        PressPixel=FVector2D(Params.Viewport->GetMouseX(),Params.Viewport->GetMouseY());
+        (Params.Key==EKeys::LeftMouseButton ? PressPixel : RightPressPixel)=FVector2D(Params.Viewport->GetMouseX(),Params.Viewport->GetMouseY());
     }
     return Super::InputKey(Params);
 }
@@ -26,6 +26,7 @@ void AEdenCamera::CenterPointer()
     CameraWeights=FVector::ZeroVector;
     GripAlpha=DragAlpha=HoverAlpha=0;
     MouseStep=FVector2D::ZeroVector;
+    TapRock=INDEX_NONE;
     ClickAge=10;
     bSwing=bDrag=bChord=false;
     Hover=INDEX_NONE;
@@ -63,7 +64,29 @@ void AEdenCamera::TracePointer()
     Contact=Eye+Ray*Distance;
     const int32 Previous=Hover;
     Hover=INDEX_NONE;
-    if (Held!=INDEX_NONE) return;
+    if (Held!=INDEX_NONE)
+    {
+        // Find the lifted rock center whose grip projects onto the mouse.
+        // On very low views prefer safe ground clearance to exact projection.
+        const auto& Grid=Island->Grid;
+        const double Radius=Bodies[Held]->GetScaledSphereRadius();
+        const FVector Top=GetActorUpVector()*(Radius*GripTop);
+        double Far=Distance, Near=FMath::Min(Far,FMath::Max(2.*Radius,Distance*.12));
+        if (Ray.Z<-.01)
+        {
+            for (int32 I=0; I<18; ++I)
+            {
+                const double Mid=(Near+Far)*.5;
+                const FVector Center=Eye+Ray*Mid-Top;
+                const auto XY=Grid.SourceXY(Center);
+                const double Floor=100.*FMath::Max(Grid.Sea,Grid.Ground(XY.X,XY.Y));
+                if (Center.Z<Floor+CarryHeight*100.+Radius) Far=Mid;
+                else Near=Mid;
+            }
+        }
+        Contact=Eye+Ray*Far-Top;
+        return;
+    }
     double Best=Distance;
     for (const auto& Pair:Bodies)
     {
@@ -223,6 +246,58 @@ void AEdenCamera::PinGround(float Seconds)
     const double Plane=(DragOrigin-Grid.World(Focus.X,Focus.Y,0.)).Dot(DragNormal)*.01;
     TargetHeight=Plane-FMath::Max(Grid.Sea,Grid.Ground(Focus.X,Focus.Y));
     UpdatePose(0);
+}
+
+void AEdenCamera::RockInput(bool Pressed,bool Released,float Seconds)
+{
+    if (bChord || bDrag)
+    {
+        TapRock=INDEX_NONE;
+        bSwing=false;
+        return;
+    }
+    if (Pressed)
+    {
+        TapRock=INDEX_NONE;
+        if (Held!=INDEX_NONE) Action(true);
+        else
+        {
+            TapPixel=Pointer;
+            // A quick pickup may move off the object before the next tick.
+            if (auto* PC=Cast<AEdenController>(GetController()); PC && PC->RightPressPixel && !bCheckInput && !bRockCheck)
+            {
+                const FVector2D Start=PC->RightPressPixel.GetValue();
+                if (Start.X>=0 && Start.Y>=0 && Start.X<Screen.X && Start.Y<Screen.Y)
+                    TapPixel=Start;
+                PC->RightPressPixel.Reset();
+            }
+            const FVector2D Current=Pointer;
+            Pointer=TapPixel;
+            TracePointer();
+            const int32 Hit=Hover;
+            Pointer=Current;
+            if (Hit!=INDEX_NONE && Island->Items[Hit].bRock && Bodies[Hit]->GetScaledSphereRadius()>=60.)
+            {
+                TapRock=Hit;
+                TapTime=0.;
+            }
+            else Grab(Hit);
+            TracePointer();
+        }
+    }
+    if (TapRock!=INDEX_NONE)
+    {
+        if (!Pressed) TapTime+=Seconds;
+        const bool Pickup=TapTime>=.20 || (Pointer-TapPixel).Size()>Screen.Y*.009;
+        if (Pickup || Released)
+        {
+            const int32 Index=TapRock;
+            TapRock=INDEX_NONE;
+            if (Pickup || !SplitRock(Index)) Grab(Index);
+            TracePointer();
+        }
+    }
+    if (Released && bSwing) Action(false);
 }
 
 void AEdenCamera::Action(bool bDown)

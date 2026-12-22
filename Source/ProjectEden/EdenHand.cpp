@@ -24,26 +24,33 @@ void AEdenCamera::InitHand()
 {
     // One invisible proxy per loose instance. Leave every initial transform untouched.
     for (int32 I=0; I<Island->Items.Num(); ++I)
-    {
-        const auto& Item=Island->Items[I];
-        if (!Item.bLoose) continue;
-        auto* Body=NewObject<USphereComponent>(Island,NAME_None,RF_Transient);
-        Body->InitSphereRadius(FMath::Max(10.,Item.Bounds.GetExtent().Z));
-        Body->SetMobility(EComponentMobility::Movable);
-        Body->SetWorldLocationAndRotation(Center(Item),Item.Original.GetRotation());
-        Body->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-        Body->SetCollisionObjectType(ECC_PhysicsBody);
-        Body->SetCollisionResponseToAllChannels(ECR_Ignore);
-        Body->SetCollisionResponseToChannel(ECC_WorldStatic,ECR_Block);
-        Body->SetCollisionResponseToChannel(ECC_PhysicsBody,ECR_Block);
-        Body->SetGenerateOverlapEvents(false);
-        Body->RegisterComponent();
-        Body->SetUseCCD(true);
-        Body->SetAngularDamping(1.7f);
-        Body->SetLinearDamping(.12f);
-        Bodies.Add(I,Body);
-    }
+        if (Island->Items[I].bLoose) AddLooseBody(I);
     UE_LOG(LogTemp,Display,TEXT("EDEN_HAND bodies=%d"),Bodies.Num());
+}
+
+void AEdenCamera::AddLooseBody(int32 Index)
+{
+    const auto& Item=Island->Items[Index];
+    auto* Body=NewObject<USphereComponent>(Island,NAME_None,RF_Transient);
+    Body->InitSphereRadius(FMath::Max(10.,Item.Bounds.GetExtent().Z));
+    Body->SetMobility(EComponentMobility::Movable);
+    Body->SetWorldLocationAndRotation(Center(Item),Item.Original.GetRotation());
+    Body->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    Body->SetCollisionObjectType(ECC_PhysicsBody);
+    Body->SetCollisionResponseToAllChannels(ECR_Ignore);
+    Body->SetCollisionResponseToChannel(ECC_WorldStatic,ECR_Block);
+    Body->SetCollisionResponseToChannel(ECC_PhysicsBody,ECR_Block);
+    Body->SetGenerateOverlapEvents(false);
+    if (Item.bRock)
+    {
+        Body->SetNotifyRigidBodyCollision(true);
+        Body->OnComponentHit.AddDynamic(this,&AEdenCamera::RockHit);
+    }
+    Body->RegisterComponent();
+    Body->SetUseCCD(true);
+    Body->SetAngularDamping(1.7f);
+    Body->SetLinearDamping(.12f);
+    Bodies.Add(Index,Body);
 }
 
 void AEdenCamera::HandView()
@@ -86,6 +93,8 @@ void AEdenCamera::Grab(int32 Index)
     }
     Flying=INDEX_NONE;
     Held=Index;
+    Island->Items[Index].ThrowSpeed=0;
+    Island->Items[Index].bImpact=false;
     Gesture=FVector2D::ZeroVector;
     CarryHeight=3;
     Body->SetSimulatePhysics(true);
@@ -109,12 +118,15 @@ void AEdenCamera::Aim(float Seconds,FVector2D Delta)
     const double Floor=FMath::Max(Grid.Sea,Grid.Ground(XY.X,XY.Y));
     FVector Target=Grid.World(XY.X,XY.Y,Floor+CarryHeight);
     Target.Z+=Body->GetScaledSphereRadius();
-    const FVector Error=Target-Body->GetComponentLocation();
-    // Critically damped spring with an implicit step for long frames.
-    const double K=14.;
-    const FVector V=Body->GetPhysicsLinearVelocity();
-    FVector Next=(V+Error*(K*K*Seconds))/FMath::Square(1.+K*Seconds);
-    Body->SetPhysicsLinearVelocity(Next.GetClampedToMaxSize(3600.));
+    // Only the second held action has follow-through. Keep the unfiltered
+    // gesture above for launch velocity, even on a short, fast flick.
+    if (bSwing)
+        Target=FMath::Lerp(Body->GetComponentLocation(),Target,1.-FMath::Exp(-Seconds/.045));
+    // Sweep both modes. Update the visible instance in this tick instead
+    // of displaying the previous physics step until SyncBodies runs.
+    Body->SetPhysicsLinearVelocity(FVector::ZeroVector);
+    Body->SetWorldLocation(Target,true,nullptr,ETeleportType::TeleportPhysics);
+    UpdateLooseMesh(Held);
 }
 
 FVector AEdenCamera::LaunchVelocity(bool bForward) const
@@ -137,6 +149,7 @@ void AEdenCamera::Release(bool bForward,bool bGentle)
     Body->SetPhysicsLinearVelocity(V);
     Body->SetPhysicsAngularVelocityInRadians((FVector::UpVector^V)*(.35/Body->GetScaledSphereRadius()));
     Body->WakeAllRigidBodies();
+    if (!V.IsNearlyZero()) ArmRockThrow(Held);
     Held=INDEX_NONE;
     Gesture=FVector2D::ZeroVector;
 }
@@ -145,6 +158,9 @@ void AEdenCamera::ResetBody(int32 Index)
 {
     auto* Body=Bodies[Index].Get();
     auto& Item=Island->Items[Index];
+    Item.ThrowSpeed=0;
+    Item.bImpact=false;
+    if (Flying==Index) Flying=INDEX_NONE;
     Body->SetSimulatePhysics(false);
     Body->SetEnableGravity(true);
     Body->SetWorldLocationAndRotation(Center(Item),Item.Original.GetRotation(),false,nullptr,ETeleportType::TeleportPhysics);
@@ -157,11 +173,22 @@ void AEdenCamera::Restore()
     CenterPointer();
     Flying=INDEX_NONE;
     Gesture=Offset=FVector2D::ZeroVector;
+    RestoreRocks();
     for (const auto& Pair:Bodies) ResetBody(Pair.Key);
+}
+
+void AEdenCamera::UpdateLooseMesh(int32 Index)
+{
+    const auto* Body=Bodies[Index].Get();
+    auto& Item=Island->Items[Index];
+    FTransform Pose(Body->GetComponentQuat(),Body->GetComponentLocation(),Item.Original.GetScale3D());
+    Pose.AddToTranslation(-Pose.TransformVector(Item.Group->GetStaticMesh()->GetBoundingBox().GetCenter()));
+    PoseItem(Item,Pose);
 }
 
 void AEdenCamera::SyncBodies()
 {
+    TArray<int32,TInlineAllocator<4>> Impacts;
     for (const auto& Pair:Bodies)
     {
         auto* Body=Pair.Value.Get();
@@ -178,9 +205,16 @@ void AEdenCamera::SyncBodies()
             continue;
         }
         auto& Item=Island->Items[Pair.Key];
-        FTransform Pose(Body->GetComponentQuat(),P,Item.Original.GetScale3D());
-        Pose.AddToTranslation(-Pose.TransformVector(Item.Group->GetStaticMesh()->GetBoundingBox().GetCenter()));
-        PoseItem(Item,Pose);
+        if (Item.bImpact && Item.ThrowSpeed>0 && Pair.Key!=Held)
+            Impacts.Add(Pair.Key);
+        else if (Pair.Key==Held || !Body->RigidBodyIsAwake())
+        {
+            Item.ThrowSpeed=0;
+            Item.bImpact=false;
+        }
+        UpdateLooseMesh(Pair.Key);
         if (Pair.Key!=Held && !Body->RigidBodyIsAwake()) Body->SetSimulatePhysics(false);
     }
+    // Both scene items and the body map can grow during a split.
+    for (int32 Index:Impacts) SplitRock(Index);
 }

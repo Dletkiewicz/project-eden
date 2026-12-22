@@ -87,27 +87,23 @@ void AEdenCamera::DrawHand(float Seconds)
     }
     for (auto& N:HandNormals) N.Normalize();
     HandMesh->UpdateMeshSection(0,HandVertices,HandNormals,{},{},{});
+    // During pickup, carry and wind-up the visual grip follows the actual
+    // object. The first frame after release already uses the raw pointer.
     FVector Target=Contact;
     if (Carry)
     {
-        auto* Body=Bodies[Held].Get();
-        LastGripPoint=Body->GetComponentLocation()+GetActorUpVector()*Body->GetScaledSphereRadius()*.34;
+        const auto* Body=Bodies[Held].Get();
+        Target=Body->GetComponentLocation()+GetActorUpVector()*Body->GetScaledSphereRadius()*GripTop;
     }
-    // Fade back from the last held position without following a thrown
-    // body. Blend in projected space so distant hits cannot snap the hand.
     const FVector Eye=GetActorLocation();
-    if (GripAlpha>.0001)
-    {
-        const double Depth=FMath::Max(1.,(Contact-Eye).Dot(GetActorForwardVector()));
-        const double GripDepth=FMath::Max(1.,(LastGripPoint-Eye).Dot(GetActorForwardVector()));
-        const double Blend=FMath::SmoothStep(0.,1.,GripAlpha);
-        Target=Eye+FMath::Lerp((Contact-Eye)/Depth,(LastGripPoint-Eye)/GripDepth,Blend)
-            /FMath::Lerp(1./Depth,1./GripDepth,Blend);
-    }
     const double Distance=FMath::Max(100.,FVector::Distance(Target,Eye));
     const FVector Sight=(Target-Eye).GetSafeNormal();
     const double Axial=Sight.Dot(GetActorForwardVector());
-    const double DesiredSize=.055+.20/(1.+FMath::Pow(Distance/2500.,1.16));
+    // Both distant references occupy about 2.2% of the viewport height.
+    // The projected silhouette changes with pitch. Compensate at the
+    // panorama angle without tying the hand to a particular resolution.
+    const double FarSize=.0215+.0045*FMath::SmoothStep(35.,65.,-GetActorRotation().Pitch);
+    const double DesiredSize=FarSize+.137/(1.+FMath::Pow(Distance/1370.,2.65));
     HandSize=HandSize>0 ? FMath::Lerp(HandSize,DesiredSize,1.-FMath::Exp(-Seconds*24.)) : DesiredSize;
     const double Scale=Distance*Axial*HandSize/580.;
     const double Bottom=FMath::SmoothStep(.80,.99,Pointer.Y/Screen.Y);

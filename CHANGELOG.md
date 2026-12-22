@@ -1,5 +1,12 @@
 # Historia zmian
 
+## 0.2.5 · 2026-12-22 · Dłoń i kamienie
+
+- Mniejsza dłoń z uwzględnieniem odległości i nachylenia widoku. Skala przy oddaleniu odpowiada w przybliżeniu proporcjom z dwóch dostarczonych zrzutów.
+- Przenoszenie bez opóźnienia i wyczuwalny opór tylko podczas zamachu po ponownym naciśnięciu PPM.
+- Krótki PPM rozłupuje ruchomy głaz. Przytrzymanie lub przesunięcie podnosi go. Po mocnym rzucie kamień może pęknąć przy uderzeniu. Backspace przywraca oryginalne obiekty.
+- Test Rock kontroluje rozpad, przenoszenie, zamach, podniesienie fragmentu, limit podziału i reset.
+
 ## 0.2.4 · 2026-12-22 · The Living Hand
 
 - Import 18 ścieżek z lokalnego HBN. Szkielet dłoni korzysta z 22 kości, interpolacji lokalnych obrotów i kierunkowych ruchów palców.
