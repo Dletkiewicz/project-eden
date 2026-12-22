@@ -1,4 +1,4 @@
-# Project Eden · 0.2.5 — Dłoń i kamienie
+# Project Eden · 0.2.6 — Dłoń i kamienie
 
 Prywatny prototyp UE 5.9 dla Windows. Pierwszą wyspę można oglądać z góry i z bliska. Mapa ładuje teren, zabudowania i punkty drzew z lokalnej instalacji Black & White. Scena nie zawiera kampanii, mieszkańców ani symulacji chowańca.
 

@@ -80,6 +80,8 @@ private:
     void SteerFlight(float Seconds);
     UPROPERTY()
     TObjectPtr<class UProceduralMeshComponent> HandMesh;
+    UPROPERTY()
+    TObjectPtr<class UProceduralMeshComponent> HandOverlay;
     TArray<FVector> HandVertices,HandNormals;
     TArray<int32> HandIndices;
     FVector2D Pointer=FVector2D::ZeroVector, Screen=FVector2D(1600,900);

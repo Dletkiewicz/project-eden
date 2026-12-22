@@ -1,5 +1,9 @@
 # Historia zmian
 
+## 0.2.6 · 2026-12-22 · Widoczność dłoni
+
+- Dłoń pozostaje widoczna przed koronami drzew i inną geometrią zasłaniającą wskaźnik. Zwykłe oświetlenie i cień dłoni nadal pochodzą z głównej siatki.
+
 ## 0.2.5 · 2026-12-22 · Dłoń i kamienie
 
 - Mniejsza dłoń z uwzględnieniem odległości i nachylenia widoku. Skala przy oddaleniu odpowiada w przybliżeniu proporcjom z dwóch dostarczonych zrzutów.

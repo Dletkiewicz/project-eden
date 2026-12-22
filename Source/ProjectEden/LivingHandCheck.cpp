@@ -2,6 +2,8 @@
 #include "EdenIsland.h"
 #include "ProceduralMeshComponent.h"
 #include "UnrealClient.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
 
 // One -EdenLiving run per process. Use -UseFixedTimeStep -FPS=N as well
 // as -EdenHz=N to advance the rest of the world (notably Chaos) at this rate.
@@ -92,6 +94,37 @@ void AEdenCamera::CheckLivingHand(float Seconds)
     const double Before=FPlatformTime::Seconds();
     DrawHand(Seconds);
     const double Elapsed=(FPlatformTime::Seconds()-Before)*1.e6;
+    if (FParse::Param(FCommandLine::Get(),TEXT("EdenOcclusion")))
+    {
+        if (Frame==-1)
+        {
+            // Completely hide the cursor behind an opaque surface while
+            // leaving the interaction ray and ground contact undisturbed.
+            const FVector Eye=GetActorLocation();
+            const auto WallTransform=FTransform(GetActorQuat(),FMath::Lerp(Eye,Contact,.55),
+                FVector(.10,FVector::Dist(Eye,Contact)*.003,FVector::Dist(Eye,Contact)*.003));
+            auto* Wall=GetWorld()->SpawnActor<AStaticMeshActor>(WallTransform.GetLocation(),WallTransform.Rotator());
+            Wall->SetActorScale3D(WallTransform.GetScale3D());
+            auto* Mesh=Wall->GetStaticMeshComponent();
+            Mesh->SetMobility(EComponentMobility::Movable);
+            Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Mesh->SetCastShadow(false);
+            Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")));
+            HandOverlay->SetMeshSectionVisible(0,false);
+            HandMesh->SetRenderInMainPass(true);
+            HandMesh->SetRenderInDepthPass(true);
+        }
+        if (At(.25)) FScreenshotRequest::RequestScreenshot(TEXT("HandOccluded.png"),false,false);
+        if (At(.50))
+        {
+            HandMesh->SetRenderInMainPass(false);
+            HandMesh->SetRenderInDepthPass(false);
+            HandOverlay->SetMeshSectionVisible(0,true);
+        }
+        if (At(.75)) FScreenshotRequest::RequestScreenshot(TEXT("HandVisible.png"),false,false);
+        if (At(.95)) FPlatformMisc::RequestExit(false);
+        return;
+    }
     if (Frame<0) return;
     Run.DrawTotal+=Elapsed;
     Run.DrawMax=FMath::Max(Run.DrawMax,Elapsed);

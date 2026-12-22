@@ -46,11 +46,21 @@ void AEdenCamera::LoadHand()
     HandMesh->SetupAttachment(RootComponent);
     HandMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     HandMesh->SetCastShadow(true);
+    HandMesh->SetRenderInMainPass(false);
+    HandMesh->SetRenderInDepthPass(false);
     HandMesh->SetMaterial(0,Skin);
     HandRig=Rig;
     Rig->Evaluate(0.,FVector2D::ZeroVector,0.,0.,0.,FVector::ZeroVector,HandVertices);
     HandMesh->CreateMeshSection(0,HandVertices,HandIndices,{},UV,Colors,{},false);
     HandMesh->RegisterComponent();
+
+    HandOverlay=NewObject<UProceduralMeshComponent>(this,NAME_None,RF_Transient);
+    HandOverlay->SetupAttachment(RootComponent);
+    HandOverlay->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    HandOverlay->SetCastShadow(false);
+    HandOverlay->SetMaterial(0,Skin);
+    HandOverlay->CreateMeshSection(0,HandVertices,HandIndices,{},UV,Colors,{},false);
+    HandOverlay->RegisterComponent();
     UE_LOG(LogTemp,Display,TEXT("EDEN_HAND_MODEL vertices=%d triangles=%d"),HandVertices.Num(),HandIndices.Num()/3);
 }
 
@@ -87,6 +97,7 @@ void AEdenCamera::DrawHand(float Seconds)
     }
     for (auto& N:HandNormals) N.Normalize();
     HandMesh->UpdateMeshSection(0,HandVertices,HandNormals,{},{},{});
+    HandOverlay->UpdateMeshSection(0,HandVertices,HandNormals,{},{},{});
     // During pickup, carry and wind-up the visual grip follows the actual
     // object. The first frame after release already uses the raw pointer.
     FVector Target=Contact;
@@ -130,4 +141,9 @@ void AEdenCamera::DrawHand(float Seconds)
     TipGap=Tip.Z-FloorAt(Tip);
     const FVector Location=Tip-Pose.RotateVector(Anchor*Scale);
     HandMesh->SetWorldTransform(FTransform(Pose,Location,FVector(Scale)));
+    // Uniform scaling about the eye preserves every projected vertex.
+    // Keep the visual cursor just beyond the default 10 cm near plane.
+    const double Depth=FVector::DotProduct(Location-Eye,GetActorForwardVector());
+    const double Foreground=FMath::Clamp(18./FMath::Max(18.,Depth),0.,1.);
+    HandOverlay->SetWorldTransform(FTransform(Pose,Eye+(Location-Eye)*Foreground,FVector(Scale*Foreground)));
 }

@@ -44,6 +44,10 @@ Po zmianach w importowanych teksturach ponów Import i Assets. Po zmianach C++ p
 
 `Tools/Eden.ps1 Rock` uruchamia pakiet 1080p z `-EdenRock -UseFixedTimeStep -FPS=60`. Te same parametry z `-game` działają w UnrealEditor. Sprawdź EDEN_ROCK PASS i obrazy RockTap, RockCarry, RockSwing, RockSplit, RockPieces oraz RockPickup obok ujęć Tour. W wyznaczonym ruchu przez pusty teren sprawdzamy maksymalną różnicę położenia chwytu i kursora do 1 px, a przy szybkim zamachu od 10 px do 20% wysokości okna. Próba wymaga dwóch fragmentów po stuknięciu i po uderzeniu, braku rozpadu po zwykłym odłożeniu i odzyskania pierwotnej liczby instancji oraz ciał po resecie.
 
+## Widoczność dłoni przez przeszkodę
+
+Po aktualizacji wykonaj Build i Package. Uruchom pakiet z `-EdenLiving -EdenOcclusion -EdenHz=60 -UseFixedTimeStep -FPS=60 -windowed -ResX=1920 -ResY=1080 -ForceRes -RenderOffscreen -unattended -NoSound`. Test ustawia przed dłonią bryłę bez kolizji. HandOccluded.png pokazuje ujęcie z wyłączoną nakładką. HandVisible.png powinien pokazać dłoń przed bryłą. Oba obrazy są w katalogu zrzutów pakietu.
+
 ## Kontrola widoku edytora
 
 Uruchom z katalogu projektu. Skrypt zamyka tę instancję po sprawdzeniu grup obiektów i zleceniu zrzutu.

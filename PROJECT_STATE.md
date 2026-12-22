@@ -1,6 +1,6 @@
-# Project Eden · 0.2.5 · Dłoń i kamienie
+# Project Eden · 0.2.6 · Widoczność dłoni
 
-Stan z 22 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/Dletkiewicz/project-eden), main, poprzedni tag v0.2.4. Punkt odniesienia BW-Light-Tools 0.4.0, HEAD 1554891. Następna sesja powinna zacząć od git status i git log -1 oraz [listy priorytetów](ROADMAP.md).
+Stan z 22 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/Dletkiewicz/project-eden), main, poprzedni tag v0.2.5. Punkt odniesienia BW-Light-Tools 0.4.0, HEAD 1554891. Następna sesja powinna zacząć od git status i git log -1 oraz [listy priorytetów](ROADMAP.md).
 
 ## Start na tym komputerze
 
@@ -8,7 +8,13 @@ Stan z 22 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/
 - Edytor UE 5.9.0 otwiera ProjectEden.uproject, mapa /Game/Generated/FirstIsland. Po Play użyj 1–4, WASD, Q/E, R/F i kółka. [Sterowanie](README.md) i [odtwarzanie po sklonowaniu](Docs/Build.md).
 - Dane z gry pozostają na dysku lokalnym. Oryginał, Light i zapisy nie są celami zapisu. BW-Light-Tools pozostał czysty. Kod jest niezależny od OpenBlack. Zależności i wersje podano w Docs/Formats.md oraz Docs/Build.md.
 
-## 0.2.5 · Dłoń i kamienie
+## 0.2.6 · Widoczność dłoni
+
+Dłoń ma widoczną siatkę rzutowaną blisko kamery oraz siatkę świata do cienia. Jednorodne przeskalowanie względem oka zachowuje położenie i rozmiar w kadrze. Oświetlenie widocznej dłoni może się różnić przez zmianę miejsca próbkowania światła.
+
+Pakiet Win64 poprawnie pokazał dłoń przed testową bryłą. Na ujęciu kontrolnym bryła zasłoniła ją całkowicie. Normalne ujęcie startowe potwierdziło cień na piasku. Zrzuty i logi są w Saved/Milestone-0.2.6. Przeszły 33 testy Pythona, kompilacja edytora, próba Living w edytorze oraz Tour i Living przy 30, 60 i 120 Hz w Win64.
+
+## Archiwum 0.2.5 · Dłoń i kamienie
 
 W 1080p docelowy rozmiar oddalonej dłoni wynosi około 22–25 px. Na dwóch referencjach użytkownika pomarańczowa część zajmowała w przybliżeniu 18 × 20 px przy wysokości 879 px i 18 × 19 px przy 913 px. Porównujemy obwiednię geometrii z orientacyjną obwiednią barwy przy podobnym oddaleniu. Brak identycznych parametrów kamer.
 
