@@ -1,4 +1,4 @@
-# Project Eden · 0.2.3 — The First Island
+# Project Eden · 0.2.4 — The Living Hand
 
 Prywatny prototyp UE 5.9 dla Windows. Pierwszą wyspę można oglądać z góry i z bliska. Mapa ładuje teren, zabudowania i punkty drzew z lokalnej instalacji Black & White. Scena nie zawiera kampanii, mieszkańców ani symulacji chowańca.
 
@@ -24,6 +24,10 @@ Na przygotowanym komputerze uruchom **Play.cmd**. Otwiera wersję Development w 
 | Ponowny PPM z zamachem | Przytrzymaj, przesuń mysz i puść w ruchu. Podczas wznoszenia skieruj tor w bok ruchem myszy |
 | Backspace | Przywróć początkowe pozycje przedmiotów |
 | Esc | Wyjście |
+
+### Dłoń nad wyspą
+
+Naciśnij **6** i przytrzymaj wskaźnik nieruchomo na piasku. Zwróć uwagę na ruch palców. Przesuń mysz w bok, zatrzymaj i najedź na mały kamień po lewej. Dłoń zmieni ułożenie przed chwytem. Przy przeciąganiu gruntu palec schodzi niżej, a nadgarstek dostosowuje się do stoku.
 
 ### Pierwszy rzut
 

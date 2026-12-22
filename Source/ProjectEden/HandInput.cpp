@@ -22,6 +22,10 @@ void AEdenCamera::CenterPointer()
     bPitchEye=false;
     bJump=false;
     HandSize=WristRoll=WristPitch=0;
+    ContactTilt=FQuat::Identity;
+    CameraWeights=FVector::ZeroVector;
+    GripAlpha=DragAlpha=HoverAlpha=0;
+    MouseStep=FVector2D::ZeroVector;
     ClickAge=10;
     bSwing=bDrag=bChord=false;
     Hover=INDEX_NONE;
@@ -57,6 +61,7 @@ void AEdenCamera::TracePointer()
     if (GetWorld()->LineTraceSingleByChannel(Hit,Eye,Eye+Ray*Distance,ECC_PhysicsBody,Query))
         Distance=Hit.Distance;
     Contact=Eye+Ray*Distance;
+    const int32 Previous=Hover;
     Hover=INDEX_NONE;
     if (Held!=INDEX_NONE) return;
     double Best=Distance;
@@ -67,8 +72,11 @@ void AEdenCamera::TracePointer()
         const double Depth=To.Dot(Ray);
         const double Radius=Body->GetScaledSphereRadius()+FMath::Min(45.,Depth*.009);
         const double D2=(To-Depth*Ray).SizeSquared();
-        if (Depth<=0 || D2>Radius*Radius) continue;
-        const double Front=Depth-FMath::Sqrt(Radius*Radius-D2);
+        // A narrow exit band avoids rapid changes at a silhouette. Never
+        // enlarge the depth of a hit or occlude a closer candidate.
+        const double Margin=Previous==Pair.Key ? FMath::Min(10.,Depth*.0025) : 0.;
+        if (Depth<=0 || D2>FMath::Square(Radius+Margin)) continue;
+        const double Front=Depth-FMath::Sqrt(FMath::Max(0.,Radius*Radius-D2));
         if (Front<Best)
         {
             Best=Front;

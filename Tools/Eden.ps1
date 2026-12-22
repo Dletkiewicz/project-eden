@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Prepare','Import','Build','Assets','Editor','Play','Package','Test','Tour')]
+    [ValidateSet('Prepare','Import','Build','Assets','Editor','Play','Package','Test','Tour','Living')]
     [string]$Task='Prepare',
     [string]$Game='C:\Games\Black and White Complete Collection',
     [string]$EngineRoot=$env:UE_59_ROOT
@@ -37,6 +37,22 @@ function New-EdenAssets {
         Invoke-EdenCommand $editorCmd @($project,'-run=pythonscript',"-script=$PSScriptRoot\$tool.py",$mode,'-unattended','-nosplash','-nop4','-NoSound',"-abslog=$log")
         if (!(Select-String -Quiet -LiteralPath $log -Pattern "EDEN_$($tool.ToUpper())_READY") -or
             (Select-String -Quiet -LiteralPath $log -Pattern 'Failed to compile Material')) { throw "Check $log" }
+    }
+}
+function Test-EdenLiving {
+    if (!(Test-Path -LiteralPath $gameExe)) { throw 'Run the Package task first.' }
+    foreach ($hz in 30,60,120) {
+        $log="$root\Saved\living-win64-$hz.log"
+        $started=Get-Date
+        $process=Start-Process -FilePath $gameExe -PassThru -Wait -WindowStyle Hidden -ArgumentList "-windowed -ResX=1920 -ResY=1080 -ForceRes -RenderOffscreen -EdenLiving -EdenHz=$hz -UseFixedTimeStep -FPS=$hz -unattended -NoSound -abslog=""$log"""
+        $markers=Select-String -LiteralPath $log -CaseSensitive -Pattern 'EDEN_LIVING|Error:|Failed to compile'
+        $markers.Line
+        if ($process.ExitCode -ne 0 -or !($markers.Line -match "EDEN_LIVING PASS hz=$hz frames=$($hz*6) ") -or
+            ($markers.Line -match 'Error:|Failed to compile')) { throw "Living Hand failed at $hz Hz. Check $log" }
+        foreach ($name in 'Idle','Sweep','Hover','Grip','Release','Drag') {
+            $shot=Get-Item -LiteralPath "$root\Builds\Windows\ProjectEden\Saved\Screenshots\Windows\Living$name.png"
+            if ($shot.Length -lt 1024 -or $shot.LastWriteTime -lt $started) { throw "Missing or stale image $shot" }
+        }
     }
 }
 function Test-EdenTour {
@@ -89,5 +105,6 @@ try {
             Invoke-EdenCommand "$engine\Build\BatchFiles\RunUAT.bat" @('BuildCookRun',"-project=$project",'-noP4','-platform=Win64','-clientconfig=Development','-build','-cook','-map=/Game/Generated/FirstIsland','-stage','-pak','-iostore','-archive',"-archivedirectory=$root\Builds",'-unattended','-utf8output','-nocompileeditor')
         }
         Tour { Test-EdenTour }
+        Living { Test-EdenLiving }
     }
 } finally { Pop-Location }

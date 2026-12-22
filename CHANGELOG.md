@@ -1,5 +1,12 @@
 # Historia zmian
 
+## 0.2.4 · 2026-12-22 · The Living Hand
+
+- Import 18 ścieżek z lokalnego HBN. Szkielet dłoni korzysta z 22 kości, interpolacji lokalnych obrotów i kierunkowych ruchów palców.
+- Nadgarstek reaguje na prędkość ruchu, nachylenie gruntu i poziom wody. Na płaskim piasku palec zbliża się do podłoża podczas przeciągania.
+- Zmiana ułożenia przy najeździe, chwycie i puszczeniu. Margines wyjścia stabilizuje wskazanie przy brzegu obiektu. Po rzucie dłoń wraca do kursora niezależnie od lotu przedmiotu.
+- Zadanie Living dla pakietu Win64 oraz opcjonalny zapis klatek przy użyciu -EdenFilm. Po aktualizacji z poprzedniej wersji odśwież Hand.json poleceniem `python Tools/hand.py` i przebuduj pakiet.
+
 ## 0.2.3 · 2026-12-21 · Kontakt dłoni z terenem
 
 - Dłoń nad ziemią znajduje się przy trafieniu promienia. Nadgarstek reaguje na obie osie ruchu, zanika na końcu siatki i rzuca cień z bliska.

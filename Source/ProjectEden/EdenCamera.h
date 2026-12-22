@@ -40,6 +40,13 @@ private:
     void Release(bool bForward=false, bool bGentle=false);
     void SyncBodies();
     void LoadHand();
+    void CheckLivingHand(float Seconds);
+    bool bLiving=false;
+    TSharedPtr<struct FEdenHandRig> HandRig;
+    FQuat ContactTilt=FQuat::Identity;
+    FVector CameraWeights=FVector::ZeroVector;
+    FVector LastGripPoint=FVector::ZeroVector;
+    double HandTime=0;
     void DrawHand(float Seconds);
     void ReadPointer(APlayerController* PC,float Seconds);
     void CenterPointer();
@@ -60,7 +67,7 @@ private:
     void SteerFlight(float Seconds);
     UPROPERTY()
     TObjectPtr<class UProceduralMeshComponent> HandMesh;
-    TArray<FVector> OpenPose,IdlePose,GripPose,PointPose,DragPose,HoverPose,HandVertices,HandNormals;
+    TArray<FVector> HandVertices,HandNormals;
     TArray<int32> HandIndices;
     FVector2D Pointer=FVector2D::ZeroVector, Screen=FVector2D(1600,900);
     FVector2D MouseStep=FVector2D::ZeroVector;

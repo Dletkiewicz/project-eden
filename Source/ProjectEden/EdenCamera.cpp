@@ -33,6 +33,7 @@ void AEdenCamera::BeginPlay()
     Super::BeginPlay();
     for (TActorIterator<AEdenIsland> It(GetWorld()); It; ++It) { Island=*It; break; }
     if (!Island) Island=GetWorld()->SpawnActor<AEdenIsland>();
+    bLiving=FParse::Param(FCommandLine::Get(),TEXT("EdenLiving"));
     bTour=FParse::Param(FCommandLine::Get(),TEXT("EdenTour"));
     FString Text;
     TSharedPtr<FJsonObject> ShotData;
@@ -139,7 +140,7 @@ void AEdenCamera::Tick(float Seconds)
     Super::Tick(Seconds);
     APlayerController* PC=Cast<APlayerController>(GetController());
     if (!Island || !PC) return;
-    if (!bInputReady && !bTour && !bCheckInput)
+    if (!bInputReady && !bTour && !bLiving && !bCheckInput)
     {
         bInputReady=true;
         PC->bShowMouseCursor=true;
@@ -148,6 +149,7 @@ void AEdenCamera::Tick(float Seconds)
         PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways));
     }
     SyncBodies();
+    if (bLiving) { CheckLivingHand(Seconds); return; }
     if (bTour && FParse::Param(FCommandLine::Get(),TEXT("EdenCompareOnly")))
     {
         CompareDemo();

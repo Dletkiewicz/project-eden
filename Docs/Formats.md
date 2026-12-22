@@ -15,7 +15,11 @@ W badanej instalacji raport objął 1009 plików. Pole `support` wskazuje zastos
 
 ## Dłoń gracza
 
-Tools/hand.py odczytuje Data/CreatureMesh/Hand_Boned_Base2.l3d (141 wierzchołków, 169 trójkątów, 22 kości) i Data/hand.raw (64 × 64 RGB). Tools/hand_anim.py pobiera wybrane pozy z Data/CTR/hh.HBN z wykorzystaniem hndspec5.txt. Procedura dotyczy rozpoznanej wersji danych. Własna interpretacja obrotów i interpolacja wybranych póz nie gwarantują zgodności czasowej z animacją gry. Wyniki lokalne to Content/Local/Hand.json i Saved/Hand.tga.
+Tools/hand.py odczytuje Data/CreatureMesh/Hand_Boned_Base2.l3d (141 wierzchołków, 169 trójkątów, 22 kości) i Data/hand.raw (64 × 64 RGB). Tools/hand_anim.py odczytuje 18 ścieżek z Data/CTR/hh.HBN z wykorzystaniem hndspec5.txt. Procedura dotyczy rozpoznanej wersji danych. Własna interpretacja obrotów i interpolacja wybranych póz nie gwarantują zgodności czasowej z animacją gry. Wyniki lokalne to Content/Local/Hand.json i Saved/Hand.tga.
+
+W 0.2.4 pole `rig` zawiera rodziców kości, lokalne wierzchołki z jednym indeksem kości oraz 60 klatek w `clips`. Każdy klucz to [qx, qy, qz, qw, tx, ty, tz]. Zmiana znaku lokalnej osi X kompensuje odbicie bazy korzenia. Kolejne kwaterniony leżą na tej samej półkuli. Test porównuje wynik z bezpośrednim zastosowaniem macierzy dla wszystkich 8460 pozycji wierzchołków. To sprawdzenie konwersji przy przyjętej interpretacji danych.
+
+Nagłówek klipu zawiera długość, którą interpretujemy jako milisekundy. Przyjmujemy równe odstępy między próbkami. `sourceRoot` zachowuje oryginalną ścieżkę nadgarstka do analizy. Korzeń używany w grze ma stałą bazę. Puste odnośniki kierunkowe pomijamy. Do migracji lokalnego pliku z 0.2.3 użyj `python Tools/hand.py` przed pakowaniem.
 
 ## Pokazy samouczka HND
 

@@ -28,7 +28,9 @@ def skin(vertices, influences, parents, transforms):
     return points
 
 
-def geometry(data, frames):
+def geometry(data, game):
+    from hand_anim import LEGACY, animations, rig_clips
+
     # This revision has one submesh and one rigidly skinned primitive.
     require(hashlib.sha256(data).hexdigest() == MODEL_HASH, "unknown neutral hand revision")
     mesh, = struct.unpack_from("<I", data, 76)
@@ -53,9 +55,14 @@ def geometry(data, frames):
     points = skin(vertices, influences, parents, bind)
     result = dict(vertices=[[*point, v[3], v[4]] for point, v in zip(points, vertices)],
                   indices=indices)
-    for name, transforms in frames.items():
-        # Camera-relative placement supplies the wrist transform at runtime.
-        pose = [bind[0], *transforms[1:]]
+    clips = animations(game, bind)
+    # Match the reflected local coordinate system in joint_transform.
+    local = [[-v[0], v[1], v[2], joint] for v, joint in zip(vertices, influences)]
+    result["rig"] = dict(parents=parents, vertices=local, clips=rig_clips(clips, bind[0]))
+    for name in LEGACY:
+        # Retain the original rotation-only fallback poses with a fixed wrist.
+        transforms = clips[name]["frames"][-1]
+        pose = [bind[0]] + [transforms[i][:9]+bind[i][9:] for i in range(1, bones)]
         result[name] = skin(vertices, influences, parents, pose)
     return result
 
@@ -70,18 +77,19 @@ def texture(rgb):
 
 
 def export(game):
-    from hand_anim import poses
-
     data = game / "Data"
-    model = geometry((data / "CreatureMesh/Hand_Boned_Base2.l3d").read_bytes(), poses(game))
+    model = geometry((data / "CreatureMesh/Hand_Boned_Base2.l3d").read_bytes(), game=game)
     atlas = texture((data / "hand.raw").read_bytes())
     for output, payload in ((PROJECT / "Saved/Hand.tga", atlas),
-                            (PROJECT / "Content/Local/Hand.json", json.dumps(model).encode())):
+                            (PROJECT / "Content/Local/Hand.json",
+                             json.dumps(model, separators=(",", ":"), allow_nan=False).encode())):
         output.parent.mkdir(parents=True, exist_ok=True)
         temp = output.with_suffix(".tmp")
         temp.write_bytes(payload)
         temp.replace(output)
-    print("Hand:", len(model["vertices"]), "vertices,", len(model["indices"])//3, "triangles")
+    clips = model["rig"]["clips"]
+    print("Hand:", len(model["vertices"]), "vertices,", len(model["indices"])//3, "triangles,",
+          len(clips), "clips,", sum(len(clip["frames"]) for clip in clips.values()), "frames")
 
 
 if __name__ == "__main__":

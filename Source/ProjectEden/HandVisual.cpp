@@ -1,5 +1,7 @@
 #include "EdenCamera.h"
 #include "EdenIsland.h"
+#include "HandContact.h"
+#include "HandRig.h"
 #include "Components/SphereComponent.h"
 #include "ProceduralMeshComponent.h"
 #include "Serialization/JsonSerializer.h"
@@ -17,29 +19,26 @@ void AEdenCamera::LoadHand()
         return;
     }
     TArray<FVector2D> UV;
-    auto ReadPose=[&](const TCHAR* Name,TArray<FVector>& Pose,bool bUV=false)
+    auto Rig=MakeShared<FEdenHandRig>();
+    if (!Rig->Load(*Data))
     {
-        const TArray<TSharedPtr<FJsonValue>>* Rows=nullptr;
-        if (!Data->TryGetArrayField(Name,Rows) || Rows->Num()!=141) return false;
-        for (const auto& Row:*Rows)
-        {
-            const auto& V=Row->AsArray();
-            if (V.Num()!=(bUV ? 5 : 3)) return false;
-            Pose.Emplace(V[2]->AsNumber(),-V[0]->AsNumber(),V[1]->AsNumber());
-            if (bUV) UV.Emplace(V[3]->AsNumber(),V[4]->AsNumber());
-        }
-        return true;
-    };
-    if (!ReadPose(TEXT("vertices"),OpenPose,true) || !ReadPose(TEXT("point"),PointPose) ||
-        !ReadPose(TEXT("idle"),IdlePose) || !ReadPose(TEXT("grip"),GripPose) || !ReadPose(TEXT("drag"),DragPose) || !ReadPose(TEXT("hover"),HoverPose))
-    {
-        UE_LOG(LogTemp,Error,TEXT("Invalid hand poses"));
+        UE_LOG(LogTemp,Error,TEXT("Missing or invalid hand rig. Re-run Tools/hand.py and package again."));
         return;
     }
+    TArray<FColor> Colors;
+    for (const auto& Row:Data->GetArrayField(TEXT("vertices")))
+    {
+        const auto& V=Row->AsArray();
+        if (V.Num()!=5) return;
+        UV.Emplace(V[3]->AsNumber(),V[4]->AsNumber());
+        const double Opacity=FMath::SmoothStep(-560.,-390.,V[1]->AsNumber());
+        Colors.Emplace(255,255,255,FMath::RoundToInt(255.*Opacity));
+    }
+    if (UV.Num()!=Rig->Skin.Num()) return;
     for (const auto& Value:Data->GetArrayField(TEXT("indices")))
     {
         const int32 Index=Value->AsNumber();
-        if (!OpenPose.IsValidIndex(Index)) return;
+        if (!UV.IsValidIndex(Index)) return;
         HandIndices.Add(Index);
     }
     if (HandIndices.Num()!=507) return;
@@ -48,35 +47,34 @@ void AEdenCamera::LoadHand()
     HandMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     HandMesh->SetCastShadow(true);
     HandMesh->SetMaterial(0,Skin);
-    TArray<FColor> Colors;
-    for (const FVector& V:OpenPose)
-    {
-        const double Opacity=FMath::SmoothStep(-560.,-390.,V.Z);
-        Colors.Emplace(255,255,255,FMath::RoundToInt(255.*Opacity));
-    }
-    HandMesh->CreateMeshSection(0,PointPose,HandIndices,{},UV,Colors,{},false);
+    HandRig=Rig;
+    Rig->Evaluate(0.,FVector2D::ZeroVector,0.,0.,0.,FVector::ZeroVector,HandVertices);
+    HandMesh->CreateMeshSection(0,HandVertices,HandIndices,{},UV,Colors,{},false);
     HandMesh->RegisterComponent();
-    UE_LOG(LogTemp,Display,TEXT("EDEN_HAND_MODEL vertices=%d triangles=%d"),PointPose.Num(),HandIndices.Num()/3);
+    UE_LOG(LogTemp,Display,TEXT("EDEN_HAND_MODEL vertices=%d triangles=%d"),HandVertices.Num(),HandIndices.Num()/3);
 }
 
 void AEdenCamera::DrawHand(float Seconds)
 {
     if (!HandMesh) return;
     const bool Carry=Held!=INDEX_NONE;
-    const double Alpha=1.-FMath::Exp(-Seconds*28.);
-    GripAlpha+=((Carry ? 1. : 0.)-GripAlpha)*Alpha;
-    DragAlpha+=((bDrag && !Carry ? 1. : 0.)-DragAlpha)*Alpha;
-    HoverAlpha+=((Hover!=INDEX_NONE && !Carry && !bDrag ? 1. : 0.)-HoverAlpha)*Alpha;
-    const double Wiggle=.42+.35*FMath::Sin(GetWorld()->GetTimeSeconds()*3.);
-    HandVertices.Reset();
-    for (int32 I=0; I<PointPose.Num(); ++I)
+    HandTime+=Seconds;
+    auto Follow=[Seconds](double& Value,double Target,double Rate)
     {
-        FVector V=FMath::Lerp(IdlePose[I],OpenPose[I],Wiggle);
-        V=FMath::Lerp(V,PointPose[I],.28);
-        V=FMath::Lerp(V,HoverPose[I],HoverAlpha);
-        V=FMath::Lerp(V,DragPose[I],DragAlpha);
-        HandVertices.Add(FMath::Lerp(V,GripPose[I],GripAlpha));
-    }
+        Value+=(Target-Value)*(1.-FMath::Exp(-Rate*Seconds));
+        if (FMath::Abs(Value-Target)<.00001) Value=Target;
+    };
+    Follow(GripAlpha,Carry ? 1. : 0.,Carry ? 19. : 25.);
+    Follow(DragAlpha,bDrag && !Carry ? 1. : 0.,29.);
+    Follow(HoverAlpha,Hover!=INDEX_NONE && !Carry && !bDrag ? 1. : 0.,19.);
+    const FVector2D Speed=MouseStep/(Screen.Y*FMath::Max(.001f,Seconds));
+    Follow(WristRoll,FMath::Clamp(Speed.X*13.,-16.,16.),16.);
+    Follow(WristPitch,FMath::Clamp(Speed.Y*10.,-10.,10.),18.);
+    Follow(CameraWeights.X,Edge==1 || bChord ? 1. : 0.,18.);
+    Follow(CameraWeights.Y,Edge==2 ? 1. : 0.,18.);
+    Follow(CameraWeights.Z,FMath::Min(1.,FMath::Abs(DesiredArm-Arm)*8./FMath::Max(1.,Arm)),16.);
+    HandRig->Evaluate(HandTime,FVector2D(WristRoll/16.,WristPitch/10.),HoverAlpha,
+        DragAlpha,GripAlpha,CameraWeights,HandVertices);
     HandNormals.SetNum(HandVertices.Num());
     for (auto& N:HandNormals) N=FVector::ZeroVector;
     for (int32 I=0; I<HandIndices.Num(); I+=3)
@@ -93,24 +91,30 @@ void AEdenCamera::DrawHand(float Seconds)
     if (Carry)
     {
         auto* Body=Bodies[Held].Get();
-        Target=Body->GetComponentLocation()+GetActorUpVector()*Body->GetScaledSphereRadius()*.47;
+        LastGripPoint=Body->GetComponentLocation()+GetActorUpVector()*Body->GetScaledSphereRadius()*.34;
     }
+    // Fade back from the last held position without following a thrown
+    // body. Blend in projected space so distant hits cannot snap the hand.
     const FVector Eye=GetActorLocation();
+    if (GripAlpha>.0001)
+    {
+        const double Depth=FMath::Max(1.,(Contact-Eye).Dot(GetActorForwardVector()));
+        const double GripDepth=FMath::Max(1.,(LastGripPoint-Eye).Dot(GetActorForwardVector()));
+        const double Blend=FMath::SmoothStep(0.,1.,GripAlpha);
+        Target=Eye+FMath::Lerp((Contact-Eye)/Depth,(LastGripPoint-Eye)/GripDepth,Blend)
+            /FMath::Lerp(1./Depth,1./GripDepth,Blend);
+    }
     const double Distance=FMath::Max(100.,FVector::Distance(Target,Eye));
     const FVector Sight=(Target-Eye).GetSafeNormal();
     const double Axial=Sight.Dot(GetActorForwardVector());
     const double DesiredSize=.055+.20/(1.+FMath::Pow(Distance/2500.,1.16));
     HandSize=HandSize>0 ? FMath::Lerp(HandSize,DesiredSize,1.-FMath::Exp(-Seconds*24.)) : DesiredSize;
     const double Scale=Distance*Axial*HandSize/580.;
-    // Let the wrist follow motion while the index responds on the current frame.
-    const FVector2D Speed=MouseStep/(Screen.Y*FMath::Max(.001f,Seconds));
-    WristRoll=FMath::Lerp(WristRoll,FMath::Clamp(Speed.X*13.,-16.,16.),Alpha);
-    WristPitch=FMath::Lerp(WristPitch,FMath::Clamp(Speed.Y*10.,-10.,10.),Alpha);
     const double Bottom=FMath::SmoothStep(.80,.99,Pointer.Y/Screen.Y);
     const double Right=FMath::SmoothStep(.82,.99,Pointer.X/Screen.X);
     const double Yaw=GetActorRotation().Yaw;
     const double Pitch=FMath::Clamp(-GetActorRotation().Pitch,0.,90.);
-    const FQuat GroundPose=FRotator(-101.-Pitch*.14+WristPitch,
+    const FQuat GroundPose=FRotator(-101.-Pitch*.14+WristPitch+HoverAlpha*26.,
         Yaw-14.+WristRoll+Right*70.,WristRoll*.4).Quaternion();
     const FQuat GripPoseRotation=FRotator(-Pitch-62.,Yaw,-12.).Quaternion();
     FQuat Pose=FQuat::Slerp(GroundPose,GripPoseRotation,GripAlpha);
@@ -125,18 +129,8 @@ void AEdenCamera::DrawHand(float Seconds)
         return 100.*FMath::Max(Grid.Sea,Grid.Ground(XY.X,XY.Y));
     };
     HandMesh->SetCastShadow(Distance<22000. && (Carry || Target.Z-FloorAt(Target)<250.));
-    const double Gap=FMath::Lerp(9.,2.,DragAlpha);
-    double Raise=Gap;
-    if (!Carry && Target.Z-FloorAt(Target)<50.)
-    {
-        for (const auto& V:HandVertices)
-        {
-            const FVector P=Target+Pose.RotateVector((V-Anchor)*Scale);
-            Raise=FMath::Max(Raise,FloorAt(P)+2.-P.Z);
-        }
-    }
-    Raise=FMath::Min(Raise,Gap+(1.-DragAlpha)*FMath::Min(15.,Scale*54.))*(1.-GripAlpha);
-    const FVector Tip=Target+FVector::UpVector*Raise;
+    const FVector Tip=FHandContact::Solve(Grid,HandVertices,Anchor,Target,Eye,Scale,
+        DragAlpha,Carry ? 1. : GripAlpha,Seconds,ContactTilt,Pose);
     TipGap=Tip.Z-FloorAt(Tip);
     const FVector Location=Tip-Pose.RotateVector(Anchor*Scale);
     HandMesh->SetWorldTransform(FTransform(Pose,Location,FVector(Scale)));

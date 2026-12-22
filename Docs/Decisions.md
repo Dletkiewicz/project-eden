@@ -18,3 +18,7 @@ Porównano lokalny HEAD i zdalne HEAD 1554891 wersji 0.4.0, README, ROADMAP, CHA
 Każdy trójkąt LND dzielimy na cztery, zachowując oryginalną płaszczyznę. W trybie -EdenSmooth środek krawędzi otrzymuje korektę Hermite’a z gradientów końców. Ograniczają ją rozpiętość wysokości, połowa odległości od lustra wody i limit 35 cm. Rozmieszczenie obiektów i test wysokości korzystają z LND w obu wariantach. Na stokach może wystąpić różnica między powierzchnią a podstawą modelu.
 
 Kamera i dłoń dzielą listę obwiedni instancji w centymetrach. Przy 1749 pozycjach sprawdzamy listę liniowo. Przed rozbudową populacji należy zmierzyć koszt i rozważyć indeks przestrzenny.
+
+## 0.2.4 · Lokalna animacja dłoni
+
+Przy 141 wierzchołkach z jedną kością na wierzchołek obliczamy pozycje na CPU. Pozwala to od razu użyć końcowej geometrii do kontroli kontaktu. Nadgarstek pozycjonuje Eden, a oryginalną ścieżkę korzenia zachowujemy do porównań. Podwójne zastosowanie ruchu korzenia przesuwałoby punkt wskazania. Ruch palca i kamery korzysta z bieżącego trafienia. Pozycja przy puszczeniu jest interpolowana w przestrzeni projekcji, żeby ograniczyć skok przy dużej różnicy odległości.

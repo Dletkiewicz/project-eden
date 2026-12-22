@@ -32,9 +32,16 @@
 ## 0.2.3 · Kontakt dłoni z terenem
 
 - Ruch w przestrzeni świata, cień i porównanie reakcji kamery z zapisami gestów HND.
-- Do weryfikacji pozostają zachowanie dłoni nad horyzontem, dobór póz podczas ruchu i precyzja na ostrych stokach.
+- Dalszą kontrolę ruchu i kontaktu opisuje etap 0.2.4.
+
+## 0.2.4 · The Living Hand
+
+- Animacja palców i nadgarstka na szkielecie, kontakt z terenem i stabilizacja wyboru przedmiotu.
+- Powtarzalny test Living przy trzech krokach symulacji i lokalne nagranie w UE.
 
 ## Kolejne prace nad interakcją
+
+- Porównać nagrania gestów z oryginału i Eden. Zmierzyć ustawienie dłoni nad grzbietami, na prawo od środka widoku i powyżej horyzontu.
 
 - Dokładniejsze bryły zabawek i skał, reakcje na zderzenia, wypór oraz porównanie animacji dłoni klatka po klatce.
 - Oddzielić dane symulacji, polecenia gracza i odtwarzalny zapis Eden. Zweryfikować cykl zapis–odczyt.

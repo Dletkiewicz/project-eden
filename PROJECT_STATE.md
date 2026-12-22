@@ -1,6 +1,6 @@
-# Project Eden · 0.2.3 · The First Island
+# Project Eden · 0.2.4 · The Living Hand
 
-Stan z 21 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/Dletkiewicz/project-eden), main, poprzedni tag v0.2.2. Punkt odniesienia BW-Light-Tools 0.4.0, HEAD 1554891. Następna sesja powinna zacząć od git status i git log -1 oraz [listy priorytetów](ROADMAP.md).
+Stan z 22 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/Dletkiewicz/project-eden), main, poprzedni tag v0.2.3. Punkt odniesienia BW-Light-Tools 0.4.0, HEAD 1554891. Następna sesja powinna zacząć od git status i git log -1 oraz [listy priorytetów](ROADMAP.md).
 
 ## Start na tym komputerze
 
@@ -8,7 +8,29 @@ Stan z 21 grudnia 2026. Prywatne [repozytorium project-eden](https://github.com/
 - Edytor UE 5.9.0 otwiera ProjectEden.uproject, mapa /Game/Generated/FirstIsland. Po Play użyj 1–4, WASD, Q/E, R/F i kółka. [Sterowanie](README.md) i [odtwarzanie po sklonowaniu](Docs/Build.md).
 - Dane z gry pozostają na dysku lokalnym. Oryginał, Light i zapisy nie są celami zapisu. BW-Light-Tools pozostał czysty. Kod jest niezależny od OpenBlack. Zależności i wersje podano w Docs/Formats.md oraz Docs/Build.md.
 
-## 0.2.3 · Kontakt dłoni z terenem i kamera
+## 0.2.4 · The Living Hand
+
+Importer odczytuje 18 ścieżek z 60 klatkami dla 22 kości. Przeszły 33 testy Pythona. Po aktualizacji z 0.2.3 uruchom `python Tools/hand.py`, Build i Package. Zmienił się wymagany schemat lokalnego Hand.json. Materiał oraz tekstura pozostają zgodne. Algorytm ruchu kamery i krzywa skali dłoni pozostały bez zmian.
+
+Testy edytora. Załadowano mapę FirstIsland i sprawdzono render w UnrealEditor -game. Pierwszy test wskazania przechodził mimo zbyt dużego przechyłu dłoni w spoczynku. Po obejrzeniu klatek zmieniono zgięcie palca i dodano limit 25° korekty na piasku w teście. Przebieg 60 Hz dał 7,63°, błąd RMS 0,235 px i maksymalny 2,006 px. Krzywa skali jest zgodna z wersją 0.2.3, obwiednia w pikselach zmienia się także z pozą.
+
+Pakiet Win64 Development z 22 grudnia 2026 przeszedł Tour i Living. Dłuższy bok obwiedni dłoni przy ramieniu 26,2 / 83 / 501 / 2630 m wyniósł odpowiednio 174,0 / 98,2 / 62,8 / 49,9 px. W pięciu ujęciach palec znajdował się 6–14 cm nad podłożem. W teście lotu zmierzono zasięg 27,90 m i lądowanie. Przeciąganie zakończyło się błędem 0,044°. Obrót, pochylenie i przeciąganie według 1100 próbek HND zachowały błędy z 0.2.3. W jednym przebiegu Tour 1080p bez widocznego okna mediana wyniosła 3,36 ms, p95 6,06 ms. Nie jest to pomiar długiej rozgrywki.
+
+| Krok symulacji | Klatki | Odchylenie palca RMS / maks. w px | Średni czas DrawHand CPU |
+|---|---|---|---|
+| 30 Hz | 180 | 0,082 / 0,515 | 36,15 µs |
+| 60 Hz | 360 | 0,235 / 2,006 | 39,14 µs |
+| 120 Hz | 720 | 0,265 / 2,560 | 40,84 µs |
+
+Wszystkie trzy przebiegi dały 6 cm nad piaskiem, 1,5 cm przy przeciąganiu i wygaszenie przechyłu ruchowego do 0,001° po pół sekundy. Różne kroki próbkują tor w innych chwilach. Rozgrzewka trwa 30 klatek, więc zmienia też fazę ruchu palców. Pomiar projekcji pomija chwyt i powrót z kotwicy przedmiotu. Nie obejmuje opóźnienia systemowego myszy i monitora.
+
+W oknie pakietu 960 × 540 sprawdzono przywrócenie widoku 6, PPM na kamieniu, przeniesienie przy zoomie, odłożenie, przeciągnięcie LPM o 172,4 px i obrót od prawej krawędzi. Widok 1 posłużył do sprawdzenia położenia dłoni nad zatoką i powyżej horyzontu. Narzędzie do obsługi okna nie udostępnia przeciągania z PPM, więc zamach i rzut przeszły wyłącznie próbę automatyczną. Podczas testu okna widoczny był dodatkowy wskaźnik z niebieską poświatą. W klatkach zapisanych przez silnik występuje sama dłoń.
+
+Materiały lokalne są w Saved/Milestone-0.2.4. Before i After zawierają zrzuty, Editor zawiera obrazy z UE. Comparison.png pokazuje kolejne wersje w widoku otwarcia. Poses.png zawiera spoczynek, najazd, chwyt i przeciąganie. The-Living-Hand.mp4 to 180 klatek testu z pakietu Win64 połączonych lokalnie przez FFmpeg z imageio-ffmpeg w Saved/FilmTools. Nie jest to zapis ręcznej rozgrywki. Skrót Project Eden na pulpicie wskazuje na aktualny pakiet.
+
+Pozostają różnice na ostrych grzbietach i przy prawej krawędzi, gdzie fragment dłoni może wychodzić z kadru. Zakresy zgięcia, czasy przejść i ruch spoczynkowy są autorską kalibracją. Do dalszej oceny potrzebne jest nagranie tych samych gestów w oryginale. Nie uruchamiano oryginalnego programu. Zachować izolację profili i zapisów.
+
+## Archiwum 0.2.3 · Kontakt dłoni z terenem i kamera
 
 Dłoń jest ustawiana przy trafieniu promienia. Dawny limit odległości od oka 8,5 m został usunięty. Wysokość palca w spoczynku nad terenem to 9–24 cm, podczas przeciągania zmierza do 2 cm. Wysokość trzymanego przedmiotu ustala osobna sprężyna. Ustawienia myszy są włączane, gdy istnieje kontroler gracza. Użyj Prepare po aktualizacji z poprzedniej wersji, aby zbudować materiał nadgarstka.
 
