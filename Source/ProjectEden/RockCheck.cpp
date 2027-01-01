@@ -47,7 +47,7 @@ void AEdenCamera::CheckRock(float Seconds)
         Run.Proxies=Bodies.Num();
         Run.Instances=Island->Items[Hover].Group->GetInstanceCount();
         Run.Origin=Bodies[Hover]->GetComponentLocation();
-        Run.Radius=Bodies[Hover]->GetScaledSphereRadius();
+        Run.Radius=HalfHeight(Bodies[Hover].Get());
         Advance();
     }
     auto* Body=Bodies.FindRef(Run.Root).Get();
@@ -56,7 +56,7 @@ void AEdenCamera::CheckRock(float Seconds)
     {
         const auto& Item=Island->Items[Run.Root];
         return Item.RockParent==INDEX_NONE && Island->Items.Num()==Run.Items && Bodies.Num()==Run.Proxies
-            && FMath::IsNearlyEqual(double(Body->GetScaledSphereRadius()),Run.Radius,.1)
+            && FMath::IsNearlyEqual(double(HalfHeight(Body)),Run.Radius,.1)
             && Item.Group->GetInstanceCount()==Run.Instances;
     };
     auto Reset=[&]()
@@ -73,12 +73,12 @@ void AEdenCamera::CheckRock(float Seconds)
         if (Island->Items.Num()!=Run.Items+1 || Bodies.Num()!=Run.Proxies+1) return false;
         const auto* Child=Bodies.FindRef(Run.Items).Get();
         return Child && Held==INDEX_NONE && Island->Items[Run.Items].RockParent==Run.Root
-            && Island->Items[Run.Root].RockParent==Run.Root && Child->GetScaledSphereRadius()<Run.Radius
-            && Body->GetScaledSphereRadius()<Run.Radius;
+            && Island->Items[Run.Root].RockParent==Run.Root && HalfHeight(Child)<Run.Radius
+            && HalfHeight(Body)<Run.Radius;
     };
     auto GripError=[&]()
     {
-        const FVector Grip=Body->GetComponentLocation()+GetActorUpVector()*(GripTop*Body->GetScaledSphereRadius());
+        const FVector Grip=Body->GetComponentLocation()+GetActorUpVector()*(GripTop*HalfHeight(Body));
         const FVector P=GetActorTransform().InverseTransformPosition(Grip);
         const double Focal=Screen.Y*8./(9.*FMath::Tan(FMath::DegreesToRadians(35.)));
         return (Screen*.5+FVector2D(P.Y,-P.Z)*(Focal/FMath::Max(.001,P.X))-Pointer).Size();

@@ -37,6 +37,12 @@ def raster(archive, slots):
     return header + pixels
 
 
+def pick_mask(atlas):
+    """Row-major alpha for CPU ray hits, from the same pixels as the tree material."""
+    require(len(atlas) == 18 + SIZE * SIZE * 4, "tree atlas size")
+    return atlas[21::4]
+
+
 def convert(root):
     archive = Archive((root / "Data/AllMeshes.g3d").read_bytes())
     info = dict(sections((root / "Scripts/info.dat").read_bytes()))["Info"]
@@ -69,6 +75,7 @@ if __name__ == "__main__":
     parser.add_argument("--game", type=Path, default=GAME)
     data, atlas = convert(parser.parse_args().game)
     for output, payload in ((PROJECT / "Saved/Trees.tga", atlas),
+                            (PROJECT / "Content/Local/TreeAlpha.bin", pick_mask(atlas)),
                             (PROJECT / "Content/Local/Trees.json", json.dumps(data).encode())):
         output.parent.mkdir(parents=True, exist_ok=True)
         temp = output.with_suffix(".tmp")

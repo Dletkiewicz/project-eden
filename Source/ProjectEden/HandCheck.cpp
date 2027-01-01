@@ -31,7 +31,7 @@ bool AEdenCamera::CheckHand(float Seconds)
     const auto& Grid=Island->Grid;
     const FVector P=Body->GetComponentLocation();
     const FVector2D XY=Grid.SourceXY(P);
-    const double Clearance=P.Z-Body->GetScaledSphereRadius()-100.*Grid.Ground(XY.X,XY.Y);
+    const double Clearance=P.Z-HalfHeight(Body)-100.*Grid.Ground(XY.X,XY.Y);
     auto Advance=[&](){ ++TestPhase; TestTime=0; };
     switch (TestPhase)
     {

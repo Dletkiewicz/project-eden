@@ -20,7 +20,8 @@ FDocument ReadModels(const TCHAR* Filename)
     return Document;
 }
 
-UStaticMesh* MakeModel(const FDocument& Json, UMaterialInterface* Material)
+UStaticMesh* MakeModel(const FDocument& Json, UMaterialInterface* Material, FTreePickModel* Pick,
+    FScenerySurface* Surface)
 {
     FMeshDescription Description;
     FStaticMeshAttributes Attributes(Description);
@@ -36,11 +37,15 @@ UStaticMesh* MakeModel(const FDocument& Json, UMaterialInterface* Material)
         const auto& V=Vertex->AsArray();
         if (V.Num()!=6 && V.Num()!=8) return nullptr;
         FVector Point(V[0]->AsNumber(),-V[1]->AsNumber(),V[2]->AsNumber());
+        if (Pick && V.Num()!=8) return nullptr;
         P.Add(Point);
+        if (Surface) Surface->Positions.Add(Point*100.);
         auto ID=Builder.AppendInstance(Builder.AppendVertex(Point*100.));
         Instances.Add(ID);
         FLinearColor Color=FLinearColor::FromSRGBColor(FColor(V[3]->AsNumber(),V[4]->AsNumber(),V[5]->AsNumber()));
-        Builder.SetInstanceColor(ID,FVector4f(Color.R,Color.G,Color.B,Json->HasField(TEXT("height")) ? FMath::Clamp(Point.Z/Json->GetNumberField(TEXT("height")),0.,1.) : 0.));
+        const double Bend=Pick ? FMath::Clamp(Point.Z/Json->GetNumberField(TEXT("height")),0.,1.) : 0.;
+        Builder.SetInstanceColor(ID,FVector4f(Color.R,Color.G,Color.B,Bend));
+        if (Pick) Pick->Vertices.Add({Point*100.,FVector2D(V[6]->AsNumber(),V[7]->AsNumber()),Bend});
         Builder.SetInstanceUV(ID,V.Num()==8 ? FVector2D(V[6]->AsNumber(),V[7]->AsNumber()) : FVector2D(-1,Json->GetStringField(TEXT("name")).StartsWith(TEXT("MSH_")) ? 0. : FMath::Clamp(Point.Z*.1,0.,1.)));
     }
     N.SetNumZeroed(P.Num());
@@ -54,6 +59,8 @@ UStaticMesh* MakeModel(const FDocument& Json, UMaterialInterface* Material)
         N[A]+=Face;
         N[B]+=Face;
         N[C]+=Face;
+        if (Pick) Pick->Indices.Append({A,B,C});
+        if (Surface) Surface->Indices.Append({A,B,C});
         Builder.AppendTriangle(Instances[A],Instances[B],Instances[C],Slot);
     }
     for (int32 I=0; I<P.Num(); ++I)
@@ -85,6 +92,12 @@ void AEdenIsland::Scenery()
     {
         UE_LOG(LogTemp,Error,TEXT("EDEN: missing scenery data or M_Grove"));
         return;
+    }
+    if (!FFileHelper::LoadFileToArray(TreeAlpha,*(FPaths::ProjectContentDir()/TEXT("Local/TreeAlpha.bin"))) ||
+        TreeAlpha.Num()!=AtlasSize*AtlasSize)
+    {
+        TreeAlpha.Reset();
+        UE_LOG(LogTemp,Warning,TEXT("EDEN: missing tree alpha, using triangle hits. Run Tools/trees.py and repackage."));
     }
     TMap<FString,TArray<FTransform>> Batches;
     auto Place=[&](FString Name,double X,double Y,double Yaw,double Size,double Height=0,double Rx=0,double Rz=0)
@@ -125,28 +138,47 @@ void AEdenIsland::Scenery()
         auto Name=Json->GetStringField(TEXT("name"));
         auto* Transforms=Batches.Find(Name);
         if (!Transforms) continue;
-        auto* Model=MakeModel(Json,Set==Flora ? Leaves : Paint);
+        const int32 PickIndex=Set==Flora ? PickModels.AddDefaulted() : INDEX_NONE;
+        const int32 Surface=Set==Props ? Surfaces.AddDefaulted() : INDEX_NONE;
+        auto* Model=MakeModel(Json,Set==Flora ? Leaves : Paint,Set==Flora ? &PickModels[PickIndex] : nullptr,
+            Set==Props ? &Surfaces[Surface] : nullptr);
         if (!Model) { UE_LOG(LogTemp,Error,TEXT("Invalid model %s"),*Name); continue; }
         auto* Group=NewObject<UInstancedStaticMeshComponent>(this,NAME_None,RF_Transient|RF_DuplicateTransient);
         Group->SetupAttachment(RootComponent);
         Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Group->SetStaticMesh(Model);
-        const bool bLoose=Name.Contains(TEXT("BOULDER")) || Name.Contains(TEXT("TOY_"));
+        const bool bFence=Name.StartsWith(TEXT("MSH_B_CELT_FENCE_"));
+        // Targetable architecture is independent of the boxes used by loose bodies.
+        const bool bStructure=(Name.StartsWith(TEXT("MSH_B_")) && !bFence &&
+            !Name.EndsWith(TEXT("_BARREL")) && Name!=TEXT("MSH_B_CAMPFIRE")) ||
+            Name.StartsWith(TEXT("MSH_O_GATE_TOTEM_"));
+        const bool bLoose=bFence || Set==Flora || Name.Contains(TEXT("BOULDER")) || Name.Contains(TEXT("TOY_"));
         const bool bSolid=GetWorld()->IsGameWorld() && !bLoose && Set==Props &&
             (Name.StartsWith(TEXT("MSH_B_")) || Name.Contains(TEXT("ROCK")) || Name.Contains(TEXT("PILAR"))) &&
             !Name.Contains(TEXT("GATE")) && !Name.Contains(TEXT("ENTRANCE")) &&
             !Name.Contains(TEXT("GRAVEYARD")) && !Name.Contains(TEXT("STORAGE_PIT"));
+        if (Set==Flora) Group->InstancingRandomSeed=1009+PickIndex;
+        FRandomStream Wind(Group->InstancingRandomSeed);
         for (int32 I=0; I<Transforms->Num(); ++I)
         {
             FSceneItem& Entry=Items.AddDefaulted_GetRef();
+            Entry.ModelName=Name;
             Entry.Group=Group;
             Entry.Index=I;
             Entry.Original=(*Transforms)[I];
             Entry.Bounds=Model->GetBoundingBox().TransformBy(Entry.Original.ToMatrixWithScale());
-            // Only the small loose limestone pieces in the tutorial valley.
-            Entry.bLoose=bLoose || (Name==TEXT("MSH_O_ROCK_LIMESTONE") &&
-                Entry.Original.GetScale3D().GetMax()<1.2);
-            Entry.bRock=Entry.bLoose && !Name.Contains(TEXT("TOY_"));
+            Entry.bTree=Set==Flora;
+            Entry.TreeModel=PickIndex;
+            Entry.Surface=Surface;
+            if (Entry.bTree || bStructure) Entry.AnchorItem=Items.Num()-1;
+            if (Entry.bTree) Entry.WindPhase=Wind.GetFraction();
+            Entry.bFence=bFence;
+            Entry.PickExtent=Model->GetBoundingBox().GetExtent()*Entry.Original.GetScale3D().GetAbs();
+            // Exclude cliff-sized outcrops and scripted spell markers.
+            Entry.bRock=Name.Contains(TEXT("BOULDER")) ||
+                (Name.StartsWith(TEXT("MSH_O_")) && Name.EndsWith(TEXT("ROCK_LIMESTONE")) &&
+                 Entry.PickExtent.GetMax()<=500.);
+            Entry.bLoose=bLoose || Entry.bRock;
             if (bSolid && !Entry.bLoose)
             {
                 // Keep the box aligned with the mesh, especially for diagonal fences.
@@ -171,5 +203,65 @@ void AEdenIsland::Scenery()
         Total+=Transforms->Num();
         ++Count;
     }
+    // Statues and totems standing on an imported compound share its hitch.
+    // Isolated monuments remain independently selectable.
+    for (FSceneItem& Piece:Items)
+    {
+        if (!Piece.ModelName.EndsWith(TEXT("_STATUE")) && !Piece.ModelName.StartsWith(TEXT("MSH_O_GATE_TOTEM_"))) continue;
+        double Best=300.*300.;
+        for (const FSceneItem& Structure:Items)
+        {
+            if (Structure.AnchorItem<0 || Structure.bTree || Structure.ModelName.EndsWith(TEXT("_STATUE")) ||
+                Structure.ModelName.StartsWith(TEXT("MSH_O_GATE_TOTEM_"))) continue;
+            const FVector Local=Structure.Original.InverseTransformPosition(Piece.Original.GetLocation());
+            const double D=Structure.Group->GetStaticMesh()->GetBoundingBox().ComputeSquaredDistanceToPoint(Local);
+            if (D<Best) { Best=D; Piece.AnchorItem=Structure.AnchorItem; }
+        }
+    }
     UE_LOG(LogTemp,Display,TEXT("EDEN_SCENERY %d batches, %d instances, %d blockers"),Count,Total,Blockers);
+}
+
+bool AEdenIsland::TraceSurface(const FSceneItem& Item,FVector Eye,FVector Ray,double& Best) const
+{
+    if (!Item.Group.IsValid() || Item.bHarvested) return false;
+    if (Item.bTree) return TraceTree(Item,Eye,Ray,Best);
+    if (!Surfaces.IsValidIndex(Item.Surface)) return false;
+    const FScenerySurface& S=Surfaces[Item.Surface];
+    FTransform Pose=Item.Original;
+    if (Item.bLoose && !Item.Group->GetInstanceTransform(Item.Index,Pose,true)) return false;
+    const FVector Origin=Pose.InverseTransformPosition(Eye);
+    // Keep Ray unnormalized in mesh space to preserve world-space distances.
+    const FVector Dir=Pose.InverseTransformVector(Ray);
+    bool Found=false;
+    for (int32 I=0;I<S.Indices.Num();I+=3)
+    {
+        const FVector A=S.Positions[S.Indices[I]];
+        const FVector AB=S.Positions[S.Indices[I+1]]-A;
+        const FVector AC=S.Positions[S.Indices[I+2]]-A;
+        const FVector H=Dir^AC;
+        const double Det=AB|H;
+        if (FMath::Abs(Det)<1.e-9) continue;
+        const FVector V=Origin-A;
+        const double U=(V|H)/Det;
+        if (U<0. || U>1.) continue;
+        const FVector Q=V^AB;
+        const double W=(Dir|Q)/Det;
+        if (W<0. || U+W>1.) continue;
+        const double D=(AC|Q)/Det;
+        if (D>1. && D<Best) { Best=D; Found=true; }
+    }
+    return Found;
+}
+
+int32 AEdenIsland::TraceScenery(FVector Eye,FVector Ray,double& Best) const
+{
+    int32 Index=INDEX_NONE;
+    for (int32 I=0;I<Items.Num();++I)
+    {
+        const auto& Item=Items[I];
+        if (Item.bHarvested || !FMath::LineBoxIntersection(Item.bTree ? Item.Bounds.ExpandBy(25.) : Item.Bounds,
+            Eye,Eye+Ray*Best,Ray*Best)) continue;
+        if (TraceSurface(Item,Eye,Ray,Best)) Index=I;
+    }
+    return Index;
 }

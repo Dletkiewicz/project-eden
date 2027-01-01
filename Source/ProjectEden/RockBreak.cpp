@@ -23,6 +23,19 @@ void AEdenCamera::RockHit(UPrimitiveComponent* HitComponent,AActor* OtherActor,
     {
         if (Pair.Value.Get()!=HitComponent || Pair.Key==Held) continue;
         auto& Item=Island->Items[Pair.Key];
+        if (Soundscape && HitComponent->IsSimulatingPhysics())
+        {
+            const float Speed=NormalImpulse.Size()/FMath::Max(.01f,HitComponent->GetMass());
+            const double Radius=HalfHeight(Pair.Value.Get());
+            auto Cue=Item.bFence ? EEdenCue::Fence : Item.bTree ?
+                (Radius>500 ? EEdenCue::Trunk : EEdenCue::Branches) :
+                Radius>92 ? EEdenCue::RockL : Radius>45 ? EEdenCue::RockM : EEdenCue::RockS;
+            if (Speed>=110 && Item.bRock && OtherComp)
+                for (const auto& Other:Bodies)
+                    if (Other.Value.Get()==OtherComp && Island->Items[Other.Key].bRock)
+                    { Cue=Radius<45 ? EEdenCue::Pebbles : EEdenCue::Rocks; break; }
+            Soundscape->Impact(Pair.Key,Cue,HitComponent->GetComponentLocation(),Speed);
+        }
         if (Item.ThrowSpeed>0 && NormalImpulse.Size()>=500.*HitComponent->GetMass())
             Item.bImpact=true;
         return;
@@ -32,14 +45,14 @@ void AEdenCamera::RockHit(UPrimitiveComponent* HitComponent,AActor* OtherActor,
 bool AEdenCamera::SplitRock(int32 Index)
 {
     auto* Source=Bodies.FindRef(Index).Get();
-    if (!Source || Index==Held) return false;
+    if (!Source || Index==Held || Island->Items[Index].bCarriedByCalf) return false;
     auto& Item=Island->Items[Index];
     const bool Impact=Item.bImpact;
     Item.bImpact=false;
     Item.ThrowSpeed=0;
     // Halving a uniform solid's volume scales all axes by the cube root of 1/2.
     constexpr double Factor=.793700526;
-    const double Radius=Source->GetScaledSphereRadius()*Factor;
+    const double Radius=HalfHeight(Source)*Factor;
     if (!Item.bRock || Item.RockLevel>=3 || Radius<20.) return false;
     if (Item.RockParent==INDEX_NONE)
     {
@@ -85,7 +98,7 @@ bool AEdenCamera::SplitRock(int32 Index)
         }
         else Group->UpdateInstanceTransform(Piece.Index,Piece.Original,false,true,true);
         auto* Body=Bodies[Slot].Get();
-        Body->SetSphereRadius(Radius,false);
+        CastChecked<USphereComponent>(Body)->SetSphereRadius(Radius,false);
         Body->SetWorldLocationAndRotation(P,Spin,false,nullptr,ETeleportType::TeleportPhysics);
         Body->SetSimulatePhysics(true);
         Body->SetEnableGravity(true);
@@ -95,6 +108,7 @@ bool AEdenCamera::SplitRock(int32 Index)
         Body->SetPhysicsAngularVelocityInRadians((FVector::UpVector^Across)*(Side*2.));
         Body->WakeAllRigidBodies();
     }
+    if (Soundscape && !Impact) Soundscape->Play(EEdenCue::Tap,Origin);
     UE_LOG(LogTemp,Display,TEXT("EDEN_ROCK_SPLIT parent=%d child=%d level=%d radiusCm=%.1f impact=%d"),
         Index,Child,int32(Copy.RockLevel),Radius,Impact);
     return true;
@@ -124,7 +138,7 @@ void AEdenCamera::RestoreRocks()
         Item.Bounds=Model.TransformBy(Entry.Value.ToMatrixWithScale());
         auto* Body=Bodies[Entry.Key].Get();
         Body->SetSimulatePhysics(false);
-        Body->SetSphereRadius(FMath::Max(10.,Item.Bounds.GetExtent().Z),false);
+        CastChecked<USphereComponent>(Body)->SetSphereRadius(FMath::Max(10.,Item.Bounds.GetExtent().Z),false);
         Body->SetMassOverrideInKg(NAME_None,0.f,false);
     }
     Island->IntactRocks.Reset();

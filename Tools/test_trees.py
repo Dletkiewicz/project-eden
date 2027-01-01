@@ -32,6 +32,13 @@ class TreeImportTests(unittest.TestCase):
             self.assertAlmostEqual((p[7]*trees.SIZE-top)/TILE, v)
         self.assertEqual(mesh["indices"], [i for a, b, c in faces for i in (a, c, b)])
 
+    def test_pick_mask_matches_every_atlas_texel(self):
+        mask = trees.pick_mask(self.atlas)
+        self.assertEqual(len(mask), trees.SIZE ** 2)
+        self.assertIn(0, mask)
+        self.assertIn(255, mask)
+        self.assertEqual(mask, self.atlas[18:][3::4])
+
     def test_atlas_color_alpha_and_padding(self):
         size = trees.SIZE
         self.assertEqual(len(self.atlas), 18+size*size*4)

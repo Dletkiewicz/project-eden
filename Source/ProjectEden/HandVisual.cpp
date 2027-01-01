@@ -1,5 +1,8 @@
 #include "EdenCamera.h"
+#include "EdenCalf.h"
+#include "VillageSimulation.h"
 #include "EdenIsland.h"
+#include "CitadelModel.h"
 #include "HandContact.h"
 #include "HandRig.h"
 #include "Components/SphereComponent.h"
@@ -66,17 +69,47 @@ void AEdenCamera::LoadHand()
 
 void AEdenCamera::DrawHand(float Seconds)
 {
+    TickTimber(Seconds);
     if (!HandMesh) return;
-    const bool Carry=Held!=INDEX_NONE;
+    ShowTreeTarget();
+    auto* Shrine=Island->Citadel.Get();
+    const bool CastArt=Shrine && Shrine->HasCasting();
+    auto* Spell=Village && CastArt && !(Calf && Calf->Close) && Village->Magic.Aiming() ? &Village->Magic : nullptr;
+    const bool Stock=Village && Village->Supply.Busy();
+    const bool Carry=Stock || Held!=INDEX_NONE || (Village && Village->Held>=0);
     HandTime+=Seconds;
+    if (Village)
+    {
+        auto& M=Village->Magic;
+        M.AdvanceChargePulse(Seconds,Village->Praying);
+        M.DismissAge=Carry || bDrag || (Calf && Calf->Close) ? 1. : FMath::Min(1.,M.DismissAge+Seconds);
+    }
+    const auto* Dismissal=Village && Village->Magic.Dismissing() ? &Village->Magic : nullptr;
+    const double AgeOut=Dismissal ? Dismissal->DismissAge : 1.;
+    const double Lower=Dismissal && Dismissal->DismissScale>0. && CastArt ? 1.-FMath::SmoothStep(.05,.46,AgeOut) : 0.;
     auto Follow=[Seconds](double& Value,double Target,double Rate)
     {
         Value+=(Target-Value)*(1.-FMath::Exp(-Rate*Seconds));
         if (FMath::Abs(Value-Target)<.00001) Value=Target;
     };
-    Follow(GripAlpha,Carry ? 1. : 0.,Carry ? 19. : 25.);
+    Follow(PourPose,Spell && Spell->Pouring() ? 1. : 0.,12.);
+    const bool Tree=Held!=INDEX_NONE && Island->Items[Held].bTree;
+    const bool Pull=Tree && PullTime<TreeCarryTime;
+    if (Pull) GripAlpha=FMath::SmoothStep(0.,TreeBreakTime,PullTime);
+    else if (Spell) Follow(GripAlpha,Spell->Pouring() ? .74 : .86,18.);
+    else if (Lower>0.) Follow(GripAlpha,.86*(1.-FMath::SmoothStep(.02,.23,AgeOut)),26.);
+    else if (Stock)
+    {
+        const auto& H=Village->Supply;
+        const double Open=H.bGiving ? FMath::SmoothStep(.05,.70,H.Progress()) : 0.;
+        Follow(GripAlpha,.91-.68*Open,18.);
+    }
+    else if (Calf && Calf->Close)
+        Follow(GripAlpha,Calf->Hovered ? .11+.18*FMath::Max(0.,Calf->Touch) : 0.,24.);
+    else if (Calf && Calf->Holding()) Follow(GripAlpha,.82,22.);
+    else Follow(GripAlpha,Carry ? 1. : 0.,Carry ? 19. : 25.);
     Follow(DragAlpha,bDrag && !Carry ? 1. : 0.,29.);
-    Follow(HoverAlpha,Hover!=INDEX_NONE && !Carry && !bDrag ? 1. : 0.,19.);
+    Follow(HoverAlpha,(Hover!=INDEX_NONE || (Village && Village->Hover>=0) || (Calf && Calf->Hovered)) && !Carry && !bDrag ? 1. : 0.,19.);
     const FVector2D Speed=MouseStep/(Screen.Y*FMath::Max(.001f,Seconds));
     Follow(WristRoll,FMath::Clamp(Speed.X*13.,-16.,16.),16.);
     Follow(WristPitch,FMath::Clamp(Speed.Y*10.,-10.,10.),18.);
@@ -100,13 +133,26 @@ void AEdenCamera::DrawHand(float Seconds)
     HandOverlay->UpdateMeshSection(0,HandVertices,HandNormals,{},{},{});
     // During pickup, carry and wind-up the visual grip follows the actual
     // object. The first frame after release already uses the raw pointer.
-    FVector Target=Contact;
-    if (Carry)
+    FVector Target=Stock ? SupplyGrip() : Contact;
+    const FVector Eye=GetActorLocation();
+    if (Spell || Lower>0.)
+    {
+        // Raise the grasp above the aiming point without changing the trace.
+        const double Depth=FVector::Distance(Spell && Spell->Hot<0 ? Spell->Aim : Contact,Eye);
+        const double Height=Shrine->Cast.Raise*100.;
+        const double Range=FMath::Max(100.,Depth-FMath::Min(Depth*.24,Height));
+        const EMiracle Kind=Spell ? Spell->Selected : Dismissal->Dismissed;
+        const double LiftHand=FMath::Min((Kind==EMiracle::Heal ? .145 : .097)+.077*PourPose,.79*Pointer.Y/Screen.Y);
+        const FVector Raised=Eye+Ray*Range+GetActorUpVector()*(Range*LiftHand);
+        Target=Spell ? Raised : FMath::Lerp(Contact,Raised,Lower);
+    }
+    if (Village && (Stock || !SupplyMeshes.IsEmpty() || Village->Supply.Piles.Num() || Village->Magic.Pouring())) DrawSupply();
+    if (Held!=INDEX_NONE)
     {
         const auto* Body=Bodies[Held].Get();
-        Target=Body->GetComponentLocation()+GetActorUpVector()*Body->GetScaledSphereRadius()*GripTop;
+        Target=Body->GetComponentLocation()+GripOffset();
+        if (Pull) Target=FMath::Lerp(ReachFrom,Target,FMath::SmoothStep(0.,TreeBreakTime,PullTime));
     }
-    const FVector Eye=GetActorLocation();
     const double Distance=FMath::Max(100.,FVector::Distance(Target,Eye));
     const FVector Sight=(Target-Eye).GetSafeNormal();
     const double Axial=Sight.Dot(GetActorForwardVector());
@@ -114,7 +160,9 @@ void AEdenCamera::DrawHand(float Seconds)
     // The projected silhouette changes with pitch. Compensate at the
     // panorama angle without tying the hand to a particular resolution.
     const double FarSize=.0215+.0045*FMath::SmoothStep(35.,65.,-GetActorRotation().Pitch);
-    const double DesiredSize=FarSize+.137/(1.+FMath::Pow(Distance/1370.,2.65));
+    const double BaseSize=FarSize+.137/(1.+FMath::Pow(Distance/1370.,2.65));
+    const double DesiredSize=Calf && Calf->Close ? .108 : Stock ? FMath::Max(.073,BaseSize) :
+        FMath::Lerp(BaseSize,FMath::Clamp(BaseSize,.109,.143),Spell ? 1. : Lower);
     HandSize=HandSize>0 ? FMath::Lerp(HandSize,DesiredSize,1.-FMath::Exp(-Seconds*24.)) : DesiredSize;
     const double Scale=Distance*Axial*HandSize/580.;
     const double Bottom=FMath::SmoothStep(.80,.99,Pointer.Y/Screen.Y);
@@ -125,8 +173,13 @@ void AEdenCamera::DrawHand(float Seconds)
         Yaw-14.+WristRoll+Right*70.,WristRoll*.4).Quaternion();
     const FQuat GripPoseRotation=FRotator(-Pitch-62.,Yaw,-12.).Quaternion();
     FQuat Pose=FQuat::Slerp(GroundPose,GripPoseRotation,GripAlpha);
+    if (AgeOut<.46)
+    {
+        const double Flick=FMath::Sin(AgeOut*(2.*UE_DOUBLE_PI/.46))*(1.-AgeOut/.46);
+        Pose=FQuat(GetActorForwardVector(),.42*Flick)*Pose;
+    }
     Pose=FQuat(GetActorForwardVector(),FMath::DegreesToRadians(Bottom*125.*(1.-GripAlpha)))*Pose;
-    const FVector Anchor=FMath::Lerp(HandVertices[75],FVector(185,142,-182),GripAlpha);
+    const FVector Anchor=Calf && Calf->Close ? HandVertices[75] : FMath::Lerp(HandVertices[75],FVector(185,142,-182),GripAlpha);
     // Keep the contact point at the actual world hit. Only lift for terrain
     // under the moving palm, not as a fraction of camera distance.
     const auto& Grid=Island->Grid;
@@ -136,8 +189,9 @@ void AEdenCamera::DrawHand(float Seconds)
         return 100.*FMath::Max(Grid.Sea,Grid.Ground(XY.X,XY.Y));
     };
     HandMesh->SetCastShadow(Distance<22000. && (Carry || Target.Z-FloorAt(Target)<250.));
-    const FVector Tip=FHandContact::Solve(Grid,HandVertices,Anchor,Target,Eye,Scale,
+    const FVector Tip=Calf && Calf->Close ? Target : FHandContact::Solve(Grid,HandVertices,Anchor,Target,Eye,Scale,
         DragAlpha,Carry ? 1. : GripAlpha,Seconds,ContactTilt,Pose);
+    HandTip=Tip;
     TipGap=Tip.Z-FloorAt(Tip);
     const FVector Location=Tip-Pose.RotateVector(Anchor*Scale);
     HandMesh->SetWorldTransform(FTransform(Pose,Location,FVector(Scale)));
@@ -146,4 +200,32 @@ void AEdenCamera::DrawHand(float Seconds)
     const double Depth=FVector::DotProduct(Location-Eye,GetActorForwardVector());
     const double Foreground=FMath::Clamp(18./FMath::Max(18.,Depth),0.,1.);
     HandOverlay->SetWorldTransform(FTransform(Pose,Eye+(Location-Eye)*Foreground,FVector(Scale*Foreground)));
+    if (CastArt && Village)
+    {
+        auto& M=Village->Magic;
+        const double Now=Village->Time+Village->Accumulator;
+        const bool Food=(Dismissal ? M.Dismissed : M.Selected)==EMiracle::Food;
+        const double Bend=Food ? FMath::Lerp(.15,double(Shrine->Cast.Tilt),PourPose) : 0.;
+        const FQuat Turn=FQuat(FVector::ForwardVector,-Bend);
+        const FVector Center=Tip-GetActorRightVector()*(Scale*(Food ? 82. : 147.))-GetActorUpVector()*(Scale*134.);
+        const double Part=Dismissal ? (M.DismissScale>0. ? M.DismissScale : 1.) : .72+.28*M.Remaining();
+        const double ModelScale=(Spell || Dismissal ? Scale*Foreground : 0.)*(Food ? 1.13 : 1.38)*Part;
+        const FVector Object=Eye+(Center-Eye)*Foreground;
+        const FVector At=Dismissal ? FMath::Lerp(HandOverlay->Bounds.Origin,Object,Lower) : Object;
+        const FTransform Grip(GetActorQuat()*Turn,At,FVector(ModelScale));
+        if (Spell && Food) M.Spout=Grip.TransformPosition(FVector(0,120,145));
+        if (M.Pouring()) M.LastSpout=M.Spout;
+        // Reuse the imported healing shell without touching the player's
+        // held model, last cast, or mana. A fresh player heal takes priority.
+        if (Calf && Calf->Lessons.LastCast==EMiracle::Heal && Calf->Time-Calf->Lessons.CastAt<Shrine->Cast.Fade &&
+            (M.Effect!=EMiracle::Heal || Now-M.CastAt>=Shrine->Cast.Fade))
+        {
+            auto Display=M;
+            Display.Effect=EMiracle::Heal;
+            Display.Origin=Calf->Lessons.Target;
+            Display.CastAt=Now-(Calf->Time-Calf->Lessons.CastAt);
+            Shrine->DrawHeld(Display,Grip,Eye,Now);
+        }
+        else Shrine->DrawHeld(M,Grip,Eye,Now);
+    }
 }
