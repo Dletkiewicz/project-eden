@@ -1,5 +1,8 @@
 #include "EdenCamera.h"
+#include "EdenCalf.h"
+#include "EdenMenu.h"
 #include "EdenIsland.h"
+#include "VillageSimulation.h"
 #include "Components/SphereComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
@@ -8,6 +11,7 @@
 
 bool AEdenController::InputKey(const FInputKeyEventArgs& Params)
 {
+    if (auto* Menu=Cast<AEdenMenu>(GetHUD()); Menu && Menu->Handle(Params)) return true;
     if ((Params.Key==EKeys::LeftMouseButton || Params.Key==EKeys::RightMouseButton) && Params.Viewport &&
         (Params.Event==IE_Pressed || Params.Event==IE_DoubleClick))
     {
@@ -18,6 +22,8 @@ bool AEdenController::InputKey(const FInputKeyEventArgs& Params)
 
 void AEdenCamera::CenterPointer()
 {
+    if (Village) Village->FocusAgora(INDEX_NONE);
+    if (Calf) Calf->Cancel();
     SettleTime=0;
     bPitchEye=false;
     bJump=false;
@@ -36,6 +42,7 @@ void AEdenCamera::CenterPointer()
 
 void AEdenCamera::SetPointer(FVector2D UV)
 {
+    if (Calf) Calf->Cancel();
     StartUV=UV;
     Pointer=Screen*UV;
     bRecenter=true;
@@ -49,19 +56,96 @@ FVector AEdenCamera::PointerRay(FVector2D Pixel) const
         +GetActorUpVector()*(Screen.Y*.5-Pixel.Y)).GetSafeNormal();
 }
 
-void AEdenCamera::TracePointer()
+// Left-button navigation uses the surface behind portable scenery.
+static FVector TraceGround(UWorld& World,const AEdenIsland& Island,
+    const TMap<int32,TWeakObjectPtr<UShapeComponent>>& Bodies,const FVector& Eye,const FVector& Ray,double Arm)
 {
-    Ray=PointerRay(Pointer);
-    const FVector Eye=GetActorLocation();
-    const double Sea=Island->Grid.Sea*100.;
+    const double Sea=Island.Grid.Sea*100.;
     double Distance=FMath::Clamp(Arm*300.,15000.,800000.);
     if (Ray.Z<-.0001) Distance=FMath::Min(Distance,(Sea-Eye.Z)/Ray.Z);
     FCollisionQueryParams Query;
     for (const auto& Pair:Bodies) Query.AddIgnoredComponent(Pair.Value.Get());
     FHitResult Hit;
-    if (GetWorld()->LineTraceSingleByChannel(Hit,Eye,Eye+Ray*Distance,ECC_PhysicsBody,Query))
+    if (World.LineTraceSingleByChannel(Hit,Eye,Eye+Ray*Distance,ECC_PhysicsBody,Query))
         Distance=Hit.Distance;
-    Contact=Eye+Ray*Distance;
+    else if (Ray.Z<-.01 && Distance<=30000.)
+    {
+        // Chaos can miss a shared triangle edge. Keep pickups on the visible
+        // heightfield instead of letting the hand pass through to sea level.
+        auto Height=[&](double D)
+        {
+            const FVector P=Eye+Ray*D;
+            const auto XY=Island.Grid.SourceXY(P);
+            return P.Z-Island.Grid.Ground(XY.X,XY.Y)*100.;
+        };
+        if (Height(Distance)<-1.)
+        {
+            double Low=0.,High=Distance;
+            for (int32 I=0;I<16;++I)
+            {
+                const double Mid=(Low+High)*.5;
+                if (Height(Mid)>0.) Low=Mid; else High=Mid;
+            }
+            Distance=High;
+        }
+    }
+    return Eye+Ray*Distance;
+}
+
+void AEdenCamera::TracePointer()
+{
+    Ray=PointerRay(Pointer);
+    const FVector Eye=GetActorLocation();
+    Contact=TraceGround(*GetWorld(),*Island,Bodies,Eye,Ray,Arm);
+    DropPoint=Contact;
+    if (Village)
+    {
+        Village->Hover=-1;
+        auto& Stock=Village->Supply;
+        Stock.Field=Stock.Pile=-1;
+        Stock.HoverKind=EVillageResource::None;
+        Village->StoreHover=Village->StorageAt(Contact);
+        if (Stock.Busy())
+        {
+            Hover=INDEX_NONE;
+            TraceSupply();
+            return;
+        }
+        if (Village->Held>=0)
+        {
+            Hover=INDEX_NONE;
+            const auto& P=Village->People[Village->Held];
+            double Best=FVector::Dist(Contact,Eye);
+            for (int32 Id:Village->Towns[P.Town].Sites)
+            {
+                const auto& S=Village->Sites[Id];
+                if (S.Item<0 || S.bRemoved) continue;
+                const auto& Item=Island->Items[S.Item];
+                if (Item.bHarvested || Item.bUprooted || !Item.bTree ||
+                    !FMath::LineBoxIntersection(Item.Bounds.ExpandBy(25.),Eye,Eye+Ray*Best,Ray*Best)) continue;
+                if (Island->TraceTree(Item,Eye,Ray,Best)) DropPoint=S.Source;
+            }
+            if (P.Life==EVillageLife::Adult)
+                for (const auto& Q:Village->People)
+                {
+                    if (Q.Id==P.Id || Q.Town!=P.Town || !Q.bAlive || Q.bHeld ||
+                        Q.bFemale==P.bFemale || Q.Life!=EVillageLife::Adult) continue;
+                    const FVector V=Q.Position+FVector(0,0,85.*Q.Height)-Eye;
+                    const double D=V|Ray;
+                    const double Det=FMath::Square(65.*Q.Height)-(V-Ray*D).SizeSquared();
+                    if (D>0 && Det>=0 && D-FMath::Sqrt(Det)<Best)
+                    {
+                        Best=D-FMath::Sqrt(Det);
+                        DropPoint=Q.Position;
+                    }
+                }
+            Village->DropPointPreview=DropPoint;
+            double Depth=FVector::Dist(Contact,Eye);
+            TraceVillage(Depth);
+            return;
+        }
+    }
+    const double Distance=FVector::Distance(Contact,Eye);
     const int32 Previous=Hover;
     Hover=INDEX_NONE;
     if (Held!=INDEX_NONE)
@@ -69,9 +153,12 @@ void AEdenCamera::TracePointer()
         // Find the lifted rock center whose grip projects onto the mouse.
         // On very low views prefer safe ground clearance to exact projection.
         const auto& Grid=Island->Grid;
-        const double Radius=Bodies[Held]->GetScaledSphereRadius();
-        const FVector Top=GetActorUpVector()*(Radius*GripTop);
+        const auto& Item=Island->Items[Held];
+        const double Radius=Item.bTree ? Item.PickExtent.Z : HalfHeight(Bodies[Held].Get());
+        const FVector Top=GripOffset();
         double Far=Distance, Near=FMath::Min(Far,FMath::Max(2.*Radius,Distance*.12));
+        // Long trees need space below the grip when viewed at a grazing angle.
+        if (Item.bTree) Near=FMath::Min(Far,FMath::Max(Near,3.55*Radius));
         if (Ray.Z<-.01)
         {
             for (int32 I=0; I<18; ++I)
@@ -88,12 +175,45 @@ void AEdenCamera::TracePointer()
         return;
     }
     double Best=Distance;
+    // Tree bounds are a broad phase only. Never let an empty corner shorten the ray.
+    for (int32 I=0; I<Island->Items.Num(); ++I)
+    {
+        const auto& Item=Island->Items[I];
+        if (Item.bHarvested || (!Item.bTree && !Item.bFence)) continue;
+        const FVector Center=Item.Bounds.GetCenter();
+        const double Depth=(Center-Eye).Dot(Ray);
+        // In the overview, tiny silhouettes should not steal terrain navigation.
+        // This angular threshold corresponds to about 12 pixels at 1080p.
+        if (2.*Item.PickExtent.GetMax()<Depth*.009) continue;
+        // Include the maximum world-space wind offset in the tree broad phase.
+        const double Pad=Item.bTree ? 25. : FMath::Clamp(Depth*.004,2.,25.)+(Previous==I ? 5. : 0.);
+        if (Depth<=0 || !FMath::LineBoxIntersection(Item.Bounds.ExpandBy(Pad),Eye,Eye+Ray*Best,Ray*Best)) continue;
+        if (Item.bTree)
+        {
+            if (Island->TraceTree(Item,Eye,Ray,Best)) Hover=I;
+            continue;
+        }
+        const auto* Body=Bodies.FindRef(I).Get();
+        const FQuat Rotation=Body ? Body->GetComponentQuat() : Item.Original.GetRotation();
+        const FVector Start=Rotation.UnrotateVector(Eye-Center);
+        const FVector Extent=Item.PickExtent+FVector(Pad);
+        FVector Point,Normal;
+        float Time;
+        if (FMath::LineExtentBoxIntersection(FBox(-Extent,Extent),Start,Start+Rotation.UnrotateVector(Ray)*Best,
+            FVector::ZeroVector,Point,Normal,Time) && Time>=0. && Time<1.)
+        {
+            Best*=Time;
+            Hover=I;
+        }
+    }
     for (const auto& Pair:Bodies)
     {
+        const auto& Item=Island->Items[Pair.Key];
+        if (Item.bTree || Item.bFence || Item.bCarriedByCalf) continue;
         const auto* Body=Pair.Value.Get();
         FVector To=Body->GetComponentLocation()-Eye;
         const double Depth=To.Dot(Ray);
-        const double Radius=Body->GetScaledSphereRadius()+FMath::Min(45.,Depth*.009);
+        const double Radius=HalfHeight(Body)+FMath::Min(45.,Depth*.009);
         const double D2=(To-Depth*Ray).SizeSquared();
         // A narrow exit band avoids rapid changes at a silhouette. Never
         // enlarge the depth of a hit or occlude a closer candidate.
@@ -106,7 +226,12 @@ void AEdenCamera::TracePointer()
             Hover=Pair.Key;
         }
     }
-    if (Hover!=INDEX_NONE) Contact=Eye+Ray*Best;
+    if (Village)
+    {
+        TraceVillage(Best);
+        if (Hover<0 && Village->Hover<0) TraceSupply();
+    }
+    if (Hover!=INDEX_NONE || (Village && Village->Hover>=0)) Contact=Eye+Ray*Best;
 }
 
 void AEdenCamera::ReadPointer(APlayerController* PC,float Seconds)
@@ -130,6 +255,7 @@ void AEdenCamera::ReadPointer(APlayerController* PC,float Seconds)
         MouseStep=Next-Pointer;
         Pointer=Next;
     }
+    if (Calf && Calf->Close) return;
     bool Left=PC->IsInputKeyDown(EKeys::LeftMouseButton);
     bool Right=PC->IsInputKeyDown(EKeys::RightMouseButton);
     bool Middle=PC->IsInputKeyDown(EKeys::MiddleMouseButton);
@@ -160,7 +286,7 @@ void AEdenCamera::ReadPointer(APlayerController* PC,float Seconds)
         ClickAge=bJump ? 10 : 0;
         AnchorPixel=Pointer;
         BeginDrag();
-        if (bJump) DesiredFocus=FIslandGrid::SourceXY(Contact);
+        if (bJump) DesiredFocus=FIslandGrid::SourceXY(GroundAnchor);
         else if (!Edge && !bChord) DesiredFocus=Focus;
         Pointer=Current;
         MouseStep=Current-AnchorPixel;
@@ -175,7 +301,10 @@ void AEdenCamera::ReadPointer(APlayerController* PC,float Seconds)
         UE_LOG(LogTemp,Display,TEXT("EDEN_PAN release deltaPx=%.1f"),(ReleasePixel-AnchorPixel).Size());
     }
     if (!Left) { Edge=0; bJump=false; }
+    const bool WasDragging=bDrag;
     bDrag=Left && !Edge && !bChord && !Middle && !bJump;
+    if (Soundscape && bDrag && !WasDragging && GroundAnchor.Z>Island->Grid.Sea*100.+1.)
+        Soundscape->Play(EEdenCue::Land,GroundAnchor);
     if (bChord || Middle)
     {
         bSwing=false;
@@ -214,7 +343,7 @@ void AEdenCamera::Zoom(double Wheel)
 
 void AEdenCamera::BeginDrag()
 {
-    GroundAnchor=Contact;
+    GroundAnchor=TraceGround(*GetWorld(),*Island,Bodies,GetActorLocation(),PointerRay(Pointer),Arm);
     const auto& Grid=Island->Grid;
     DragOrigin=Grid.World(Focus.X,Focus.Y,FMath::Max(Grid.Sea,Grid.Ground(Focus.X,Focus.Y))+TargetHeight);
     const FVector Forward=GetActorForwardVector().GetSafeNormal2D();
@@ -259,12 +388,14 @@ void AEdenCamera::RockInput(bool Pressed,bool Released,float Seconds)
     if (Pressed)
     {
         TapRock=INDEX_NONE;
+        if (Village && Village->Supply.Busy()) { SupplyInput(); return; }
+        if (Village && Village->Held>=0) { VillageInput(false); return; }
         if (Held!=INDEX_NONE) Action(true);
         else
         {
             TapPixel=Pointer;
             // A quick pickup may move off the object before the next tick.
-            if (auto* PC=Cast<AEdenController>(GetController()); PC && PC->RightPressPixel && !bCheckInput && !bRockCheck)
+            if (auto* PC=Cast<AEdenController>(GetController()); PC && PC->RightPressPixel && !bCheckInput && !bRockCheck && !bDepthCheck && !bPickupCheck)
             {
                 const FVector2D Start=PC->RightPressPixel.GetValue();
                 if (Start.X>=0 && Start.Y>=0 && Start.X<Screen.X && Start.Y<Screen.Y)
@@ -276,12 +407,13 @@ void AEdenCamera::RockInput(bool Pressed,bool Released,float Seconds)
             TracePointer();
             const int32 Hit=Hover;
             Pointer=Current;
-            if (Hit!=INDEX_NONE && Island->Items[Hit].bRock && Bodies[Hit]->GetScaledSphereRadius()>=60.)
+            if (Village && Village->Hover>=0) VillageInput(false);
+            else if (Hit!=INDEX_NONE && Island->Items[Hit].bRock && HalfHeight(Bodies[Hit].Get())>=60.)
             {
                 TapRock=Hit;
                 TapTime=0.;
             }
-            else Grab(Hit);
+            else if (Hit>=0 || !Village || !SupplyInput()) Grab(Hit);
             TracePointer();
         }
     }

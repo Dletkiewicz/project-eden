@@ -1,8 +1,13 @@
 #include "EdenCamera.h"
+#include "EdenCalf.h"
+#include "EdenMenu.h"
+#include "VillageSimulation.h"
 #include "EdenIsland.h"
 #include "Serialization/JsonSerializer.h"
 #include "Camera/CameraComponent.h"
 #include "EngineUtils.h"
+#include "Misc/FileHelper.h"
+#include "Kismet/GameplayStatics.h"
 #include "Engine/GameViewportClient.h"
 #include "UnrealClient.h"
 #include "GameFramework/PlayerController.h"
@@ -12,6 +17,7 @@
 
 AEdenMode::AEdenMode()
 {
+    HUDClass=AEdenMenu::StaticClass();
     DefaultPawnClass=AEdenCamera::StaticClass();
     PlayerControllerClass=AEdenController::StaticClass();
 }
@@ -34,6 +40,8 @@ void AEdenCamera::BeginPlay()
     for (TActorIterator<AEdenIsland> It(GetWorld()); It; ++It) { Island=*It; break; }
     if (!Island) Island=GetWorld()->SpawnActor<AEdenIsland>();
     bRockCheck=FParse::Param(FCommandLine::Get(),TEXT("EdenRock"));
+    bDepthCheck=FParse::Param(FCommandLine::Get(),TEXT("EdenDepth"));
+    bPickupCheck=FParse::Param(FCommandLine::Get(),TEXT("EdenPickup"));
     bLiving=FParse::Param(FCommandLine::Get(),TEXT("EdenLiving"));
     bTour=FParse::Param(FCommandLine::Get(),TEXT("EdenTour"));
     FString Text;
@@ -54,6 +62,12 @@ void AEdenCamera::BeginPlay()
     OpeningTarget=Point(TEXT("target"));
     InitHand();
     LoadHand();
+    InitVillage();
+    InitSound();
+    bCalfTest=FParse::Param(FCommandLine::Get(),TEXT("EdenCalfTest"));
+    if ((!VillageTest || bBrainTest || FParse::Param(FCommandLine::Get(),TEXT("EdenGestureTest")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("EdenMindTest")) || FParse::Param(FCommandLine::Get(),TEXT("EdenLearningTest"))) &&
+        (!AudioCheck || bCalfTest) && !bTour && !bLiving && !bCheckInput && !bDepthCheck && !bPickupCheck && !bRockCheck) InitCalf();
     View(4);
     SetPointer(FVector2D(.485,.729));
 
@@ -140,16 +154,82 @@ void AEdenCamera::Tick(float Seconds)
 {
     Super::Tick(Seconds);
     APlayerController* PC=Cast<APlayerController>(GetController());
-    if (!Island || !PC) return;
-    if (!bInputReady && !bTour && !bRockCheck && !bLiving && !bCheckInput)
+    if (!Island || !PC || bMenuOpen) return;
+    if (bCalfTest) { CheckCalf(Seconds); return; }
+    if (AudioCheck) { CheckSound(Seconds); return; }
+    if (VillageTest)
+    {
+        TestVillage(Seconds);
+        // HandFrame already updates the listener once per recorded frame.
+        if (!bBrainTest && !FParse::Param(FCommandLine::Get(),TEXT("EdenChargeFilm")) &&
+            !FParse::Param(FCommandLine::Get(),TEXT("EdenGestureTest")) &&
+            !FParse::Param(FCommandLine::Get(),TEXT("EdenMindTest")) &&
+            !FParse::Param(FCommandLine::Get(),TEXT("EdenLearningTest"))) Listen(Seconds);
+        return;
+    }
+    if (!bInputReady && !bTour && !bRockCheck && !bPickupCheck && !bDepthCheck && !bLiving && !bCheckInput)
     {
         bInputReady=true;
+        if (auto* Menu=Cast<AEdenMenu>(PC->GetHUD()))
+        {
+            Menu->Start(this);
+            return;
+        }
         PC->bShowMouseCursor=true;
         PC->DefaultMouseCursor=EMouseCursor::None;
         PC->CurrentMouseCursor=EMouseCursor::None;
         PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways));
     }
+#if !UE_BUILD_SHIPPING
+    if (Calf)
+    {
+        auto& C=*Calf;
+        auto& Mind=C.Experience;
+        const auto Press=[&](FKey Key){ return PC->WasInputKeyJustPressed(Key); };
+        if (Press(EKeys::F4))
+        {
+            Mind.Debug=!Mind.Debug;
+            if (!Mind.Debug)
+            {
+                C.DebugPaused=false;
+                if (C.DebugSpeed!=1.) UGameplayStatics::SetGlobalTimeDilation(this,1.f);
+                C.DebugSpeed=1.;
+            }
+        }
+        if (Mind.Debug)
+        {
+            if (Press(EKeys::F5)) C.DebugPaused=!C.DebugPaused;
+            if (Press(EKeys::F7))
+            {
+                C.DebugSpeed=C.DebugSpeed<4. ? 2.*C.DebugSpeed : 1.;
+                UGameplayStatics::SetGlobalTimeDilation(this,C.DebugSpeed);
+            }
+            if (Press(EKeys::F8))
+            {
+                const FString Path=FPaths::ProjectSavedDir()/TEXT("MindTrace.txt");
+                const bool Saved=FFileHelper::SaveStringArrayToFile(Mind.Trace,*Path,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+                UE_LOG(LogTemp,Display,TEXT("EDEN_TRACE_EXPORT success=%d rows=%d"),Saved,Mind.Trace.Num());
+            }
+            // Editing needs is restricted to an explicitly selected lab profile.
+            FString Slot;
+            if (FParse::Value(FCommandLine::Get(),TEXT("EdenMindSlot="),Slot))
+            {
+                if (Press(EKeys::F9)) C.Hunger=C.Hunger>.5 ? .05 : .85;
+                if (Press(EKeys::F10)) C.Fatigue=C.Fatigue>.5 ? .05 : .85;
+            }
+            // Step the village and calf clocks together, leaving the renderer live.
+            if (C.DebugPaused)
+            {
+                if (!Press(EKeys::F6)) return;
+                Seconds=.1f;
+            }
+        }
+    }
+#endif
+    TickSoil(Seconds);
     SyncBodies();
+    if (bDepthCheck) { CheckDepth(Seconds); return; }
+    if (bPickupCheck) { CheckPickup(Seconds); return; }
     if (bRockCheck) { CheckRock(Seconds); return; }
     if (bLiving) { CheckLivingHand(Seconds); return; }
     if (bTour && FParse::Param(FCommandLine::Get(),TEXT("EdenCompareOnly")))
@@ -166,16 +246,52 @@ void AEdenCamera::Tick(float Seconds)
         return;
     }
     if (bCheckInput) CheckNavigation(PC,Seconds);
+    TickVillage(Seconds);
+    const bool Pressed=PC->WasInputKeyJustPressed(EKeys::RightMouseButton);
+    const bool Released=PC->WasInputKeyJustReleased(EKeys::RightMouseButton);
+    const bool Down=PC->IsInputKeyDown(EKeys::RightMouseButton);
+    if (Calf && Calf->Close)
+    {
+        ReadPointer(PC,Seconds);
+        HandFrame(Seconds,Pressed,Released,Down,false,false);
+        return;
+    }
+    const FTransform LastView=GetActorTransform();
+    if (Village && PC->WasInputKeyJustPressed(EKeys::F3)) Village->bDebug=!Village->bDebug;
     auto Key=[PC](FKey K){ return PC->IsInputKeyDown(K) ? 1. : 0.; };
-    if (PC->WasInputKeyJustPressed(EKeys::Escape)) PC->ConsoleCommand(TEXT("quit"));
+    if (bFollowCalf)
+    {
+        for (const auto& K:{EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,
+            EKeys::Seven,EKeys::Eight,EKeys::BackSpace,EKeys::T,EKeys::L,EKeys::RightMouseButton})
+            if (PC->WasInputKeyJustPressed(K)) bFollowCalf=false;
+        if (!Calf || Key(EKeys::W)+Key(EKeys::S)+Key(EKeys::A)+Key(EKeys::D)>0 ||
+            Key(EKeys::LeftMouseButton) || Key(EKeys::MiddleMouseButton)) bFollowCalf=false;
+    }
     if (PC->WasInputKeyJustPressed(EKeys::One)) View(0);
-    if (PC->WasInputKeyJustPressed(EKeys::Two)) View(1);
+    if (PC->WasInputKeyJustPressed(EKeys::Two)) { if (Village) AgoraView(); else View(1); }
     if (PC->WasInputKeyJustPressed(EKeys::Three)) View(2);
     if (PC->WasInputKeyJustPressed(EKeys::Four)) View(3);
     if (PC->WasInputKeyJustPressed(EKeys::Six)) View(4);
     if (PC->WasInputKeyJustPressed(EKeys::BackSpace)) Restore();
     if (PC->WasInputKeyJustPressed(EKeys::Five)) HandView();
-    const double Speed=FMath::Clamp(Arm*.75,7.,680.)*Seconds*(1+Key(EKeys::LeftShift)*1.8);
+    if (PC->WasInputKeyJustPressed(EKeys::Seven)) FramePickup(0);
+    if (Village && PC->WasInputKeyJustPressed(EKeys::Eight)) VillageView();
+    if (Village)
+    {
+        if (PC->WasInputKeyJustPressed(EKeys::T)) TempleCommand(TemplePanel::Focus);
+        if (PC->WasInputKeyJustPressed(EKeys::Z)) TempleCommand(TemplePanel::Less);
+        if (PC->WasInputKeyJustPressed(EKeys::X)) TempleCommand(TemplePanel::More);
+        if (PC->WasInputKeyJustPressed(EKeys::H)) TempleCommand(TemplePanel::Heal);
+        if (PC->WasInputKeyJustPressed(EKeys::G)) TempleCommand(TemplePanel::Food);
+        if (PC->WasInputKeyJustPressed(EKeys::M)) TempleCommand(TemplePanel::Fold);
+    }
+    if (Calf && PC->WasInputKeyJustPressed(EKeys::Nine))
+    {
+        if (!Key(EKeys::LeftShift) && !Key(EKeys::RightShift)) CalfView();
+        else if (bFollowCalf) bFollowCalf=false;
+        else FollowCalf(true);
+    }
+    const double Speed=CameraSpeed*FMath::Clamp(Arm*.75,7.,680.)*Seconds*(1+Key(EKeys::LeftShift)*1.8);
     ReadPointer(PC,Seconds);
     FVector2D Forward(1,0);
     Forward=Forward.GetRotated(Azimuth);
@@ -183,30 +299,81 @@ void AEdenCamera::Tick(float Seconds)
     DesiredFocus+=Speed*(Forward*(Key(EKeys::W)-Key(EKeys::S))+Right*(Key(EKeys::D)-Key(EKeys::A)));
     DesiredAzimuth-=Seconds*78*(Key(EKeys::E)-Key(EKeys::Q));
     if (PC->WasInputKeyJustPressed(EKeys::SpaceBar)) DesiredTilt=42.;
-    DesiredTilt=FMath::Clamp(DesiredTilt+Seconds*45*(Key(EKeys::R)-Key(EKeys::F)),-30.,78.75);
+    const bool HoldingPerson=Village && Village->Held>=0;
+    DesiredTilt=FMath::Clamp(DesiredTilt+Seconds*45*(Key(EKeys::R)-(HoldingPerson ? 0. : Key(EKeys::F))),-30.,78.75);
     double Wheel=PC->GetInputAnalogKeyState(EKeys::MouseWheelAxis);
     if (Key(EKeys::W)+Key(EKeys::S)+Key(EKeys::A)+Key(EKeys::D)+Key(EKeys::Q)+Key(EKeys::E)>0) { bPitchEye=false; SettleTime=0; }
     Zoom(Wheel);
     DesiredArm=FMath::Clamp(DesiredArm*FMath::Exp(Seconds*(Key(EKeys::PageDown)-Key(EKeys::PageUp))),4.,2700.);
+    if (bFollowCalf) FollowCalf(false);
     DesiredFocus.X=FMath::Clamp(DesiredFocus.X,900.,3580.);
     DesiredFocus.Y=FMath::Clamp(DesiredFocus.Y,1380.,3900.);
     UpdatePose(Seconds);
     PinGround(Seconds);
+    const bool MovingView=!GetActorLocation().Equals(LastView.GetLocation(),.1) ||
+        !GetActorQuat().Equals(LastView.GetRotation(),1.e-5) || Key(EKeys::MiddleMouseButton) ||
+        Key(EKeys::LeftMouseButton) || Edge || Wheel!=0 || bDrag || bChord;
+    HandFrame(Seconds,Pressed,Released,Down,PC->WasInputKeyJustPressed(EKeys::L),MovingView && !bFollowCalf);
+}
+
+// Interactive play and the fixed-step checks use the same event routing.
+// A held button, an up edge and a frame with no button are distinct inputs.
+void AEdenCamera::HandFrame(float Seconds,bool Pressed,bool Released,bool Down,bool Select,bool Navigating)
+{
+    if (Calf && Calf->Close)
+    {
+        // The viewport can release capture without delivering an up edge.
+        // Re-arm touch once the opening button is up, never while held.
+        if (Village) Village->FocusAgora(INDEX_NONE);
+        if (!Down && !Pressed) Calf->Released=true;
+        ContactFrame(Seconds,Pressed,Released);
+        TickSupply(Seconds,false);
+        TickCalf(Seconds);
+        DrawVillage();
+        DrawHand(Seconds);
+        Listen(Seconds);
+        return;
+    }
     const FVector2D Before=Offset;
     TracePointer();
-    const bool Pressed=PC->WasInputKeyJustPressed(EKeys::RightMouseButton);
-    const bool Released=PC->WasInputKeyJustReleased(EKeys::RightMouseButton);
-    // Start the wind-up before processing this tick's motion. Release only
-    // afterwards so a fast flick still includes its final mouse sample.
-    RockInput(Pressed,false,Seconds);
+    if (Village && Village->Held>=0 && !Pressed && GetController() &&
+        CastChecked<APlayerController>(GetController())->WasInputKeyJustPressed(EKeys::F)) VillageInput(true);
+    TraceCalf();
+    if (Calf)
+    {
+        Calf->BlockDrawing=Navigating || Down;
+        if (Navigating || Down || Pressed || Released) Calf->ClearGesture();
+        if (Calf->SpellUntil>0. && (Calf->Time>=Calf->SpellUntil || Pressed || Down || Select ||
+            bDrag || bChord || Held>=0 || Village->Held>=0 || Village->Supply.Busy()))
+        {
+            Calf->Cancel();
+            if (Soundscape) Soundscape->EndSpellGesture();
+        }
+        if (!Navigating && !Pressed && !Down && !Released &&
+            (Calf->SpellUntil>0. || Village->Magic.Selected!=EMiracle::None) &&
+            Calf->Shake(Pointer,Screen.Y))
+        {
+            TempleCommand(TemplePanel::Cancel);
+            Calf->DrawAfter=Calf->Time+.28;
+        }
+        if (Navigating && Calf->Input==FEdenCalf::EInput::Reel) Calf->Cancel();
+    }
+    TraceAgora(bDrag || bChord);
+    const bool Used=HandleMiracles(Seconds,Pressed,Released,Down) || CalfInput(Pressed,Released,Seconds,Select);
+    if (!Used) RockInput(Pressed,false,Seconds);
+    if (Village && (Used || Down || Pressed || Released)) Village->FocusAgora(INDEX_NONE);
     const FVector2D Next=Island->Grid.SourceXY(Contact)-Focus;
-    const bool bMoved=!MouseStep.IsNearlyZero() && !bDrag && !bChord && !Key(EKeys::MiddleMouseButton);
+    const bool bMoved=!MouseStep.IsNearlyZero() && !bDrag && !bChord && !Navigating;
     Offset=bMoved ? Before : Next;
     Aim(Seconds,Next-Offset);
     if (bSwing) SwingDistance+=MouseStep.Size();
-    if (Released) RockInput(false,true,0.f);
+    if (!Used && Released) RockInput(false,true,0.f);
+    TickSupply(Seconds,!Used && Down && !bDrag && !bChord);
     SteerFlight(Seconds);
+    TickCalf(Seconds);
+    DrawVillage();
     DrawHand(Seconds);
+    Listen(Seconds);
 }
 
 void AEdenCamera::Tour(float Seconds)
@@ -269,10 +436,16 @@ void AEdenCamera::Tour(float Seconds)
 double AEdenCamera::LiftAt(FVector Position) const
 {
     double Extra=0;
+    if (Village)
+    {
+        const FVector D=Position-Village->TempleCenter;
+        const double Fade=1.-FMath::SmoothStep(1440.,2080.,D.Size2D());
+        Extra=FMath::Max(0.,(3910.-D.Z)*Fade*.01);
+    }
     for (int32 I=0; I<Island->Items.Num(); ++I)
     {
         const FBox& Box=Island->Items[I].Bounds;
-        if (I==Held || Position.Z<Box.Min.Z-80 || Position.Z>Box.Max.Z+80) continue;
+        if (I==Held || Island->Items[I].bHarvested || Position.Z<Box.Min.Z-80 || Position.Z>Box.Max.Z+80) continue;
         FVector Probe=Position;
         Probe.Z=Box.GetCenter().Z;
         const double Weight=FMath::Clamp((360.-FMath::Sqrt(Box.ComputeSquaredDistanceToPoint(Probe)))/300.,0.,1.);

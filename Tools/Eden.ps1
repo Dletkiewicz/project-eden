@@ -21,8 +21,11 @@ function Invoke-EdenCommand([string]$Program,[string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "$Program exited with $LASTEXITCODE" }
 }
 function Invoke-EdenImport {
-    foreach ($tool in 'inventory','terrain','land1','props','hand') {
+    foreach ($tool in 'inventory','terrain','land1','props','hand','village','eden_audio','audio_events') {
         Invoke-EdenCommand python @("Tools/$tool.py",'--game',$Game)
+    }
+    if (Test-Path -LiteralPath (Join-Path $root 'Data.zip')) {
+        Invoke-EdenCommand python @('Tools/citadel.py')
     }
     Invoke-EdenCommand python @('Tools/trees.py','--game',$Game)
     Invoke-EdenCommand python @('Tools/fidelity.py','--root',$Game)

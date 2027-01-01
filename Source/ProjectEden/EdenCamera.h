@@ -3,6 +3,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/GameModeBase.h"
+#include "EdenAudio.h"
 #include "EdenCamera.generated.h"
 
 UCLASS()
@@ -29,18 +30,144 @@ class AEdenCamera : public APawn
 public:
     AEdenCamera();
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void Tick(float DeltaSeconds) override;
 private:
+    friend class AEdenMenu;
+    friend struct FCalfObjects;
+    TSharedPtr<FEdenAudio> Soundscape;
+    TSharedPtr<struct FEdenAudioCheck> AudioCheck;
+    TSharedPtr<struct FEdenCalf> Calf;
+    bool bCalfTest=false,bBrainTest=false;
+    void InitCalf();
+    void SaveCalf();
+    void ShowObjectUse(int32 Index,bool Thrown);
+    void ShowSupplyUse(bool Food,bool Stored,FVector Point);
+    void CancelExperiment();
+    bool TickExperiment(bool Busy);
+    void AdvanceExperiment();
+    bool ConsiderObjects();
+    void ChooseObjectUse();
+    bool CheckCalfSoak(bool Resources);
+    void TestCalfBrain(float Seconds,int32 Frame,bool& Ok);
+    TSharedPtr<struct FCalfBrainCheck> BrainCheck;
+    void CalfView();
+    bool bFollowCalf=false;
+    double NextFollowCheck=0.;
+    void FollowCalf(bool Begin);
+    void TraceCalf();
+    bool CalfInput(bool Pressed,bool Released,double Seconds,bool Select);
+    void CalfOrder();
+    void CalfSound(int32 Event);
+    void CalfLeash(int32 Mode,bool Attach,bool GestureHit=false);
+    void MoveCalf(double Seconds,bool Busy);
+    bool CheckCalfSpeed();
+    bool LeadInput(bool Pressed,bool Released,double Seconds);
+    void TickLead(double Seconds);
+    void DrawLead();
+    bool CheckCalfAnchors();
+    bool CanStepCalf(FVector Next) const;
+    bool CaptureCalfSound(float Seconds,bool Finish);
+    void BeginContact();
+    void EndContact();
+    void ContactFrame(double Seconds,bool Pressed,bool Released);
+    void TouchCalf(double Seconds);
+    void HandFrame(float Seconds,bool Pressed,bool Released,bool Down,bool Select,bool Navigating);
+    void DrawGesture(double Seconds);
+    void FeedCalf(int32 Count);
+    void TickCalf(double Seconds);
+    void CheckCalf(float Seconds);
+    void InitSound();
+    void CheckSound(float Seconds);
+    void Listen(float Seconds);
+    bool bWetPointer=false;
+    TSharedPtr<struct FVillageSimulation> Village;
+    TSharedPtr<struct FTempleArt> TempleArt;
+    TSharedPtr<struct FWorshipCourt> Court;
+    void AgoraView();
+    TSharedPtr<struct FMiracleArt> MiracleArt,CalfMiracleArt;
+    void TempleView();
+    void DrawTemple();
+    void TempleCommand(int32 Command,bool ByGesture=false);
+    bool HandleMiracles(float Seconds,bool Pressed,bool Released,bool Down);
+    bool TempleHit() const;
+    void TestCalfMind(float Seconds,int32 Frame,bool& Ok);
+    TSharedPtr<struct FCalfMindCheck> MindCheck;
+    void TestCalfLearning(float Seconds,int32 Frame,bool& Ok);
+    void TestMiracles(float Seconds,int32 Frame,bool& Ok);
+    TSharedPtr<struct FVillagerVisual> VillagerArt;
+    TSharedPtr<struct FVillageLandscape> VillageArt;
+    TSharedPtr<struct FVillageTestRun> VillageTest;
+    double VillageCpu=0,AnimationCpu=0,LastReaction=-1;
+    FVector DropPoint=FVector::ZeroVector;
+    void InitVillage(int32 Count=0);
+    void TickVillage(double Seconds);
+    void DrawVillage();
+    void TraceVillage(double& Depth);
+    void TraceAgora(bool Blocked);
+    bool VillageInput(bool Family);
+    bool GiveTree();
+    bool StoreTree(int32 Item,int32 Town);
+    struct FTimberCut
+    {
+        int32 Item,Town,Value;
+        double Age=0;
+        FVector From;
+        FQuat Rotation;
+        TWeakObjectPtr<class UProceduralMeshComponent> Pieces;
+    };
+    TArray<FTimberCut> TimberCuts;
+    void TickTimber(double Seconds);
+    void ClearTimber();
+    TSet<int32> ThrownTrees;
+    TArray<TSharedPtr<struct FHandGoods>> SupplyMeshes;
+    void TraceSupply();
+    bool SupplyInput();
+    void TickSupply(float Seconds,bool Down);
+    FVector SupplyGrip() const;
+    void DrawSupply();
+    void TestSupply(float Seconds);
+    void VillageView(int32 Person=-1);
+    void TestVillage(float Seconds);
+    void TestBelief(float Seconds,int32 Frame,bool& Ok);
+    void TestVillageHand();
+    bool bMenuOpen=false, bTreeMarker=true;
+    double CameraSpeed=1.;
     void View(int32 Index);
     void UpdatePose(float Seconds);
     void InitHand();
     void HandView();
+    static double HalfHeight(const class UShapeComponent* Body);
     void Grab(int32 Index);
+    void PullTree(float Seconds, FVector Target);
+    FVector GripOffset() const;
+    double PullTime=0;
+    static constexpr double TreeBreakTime=.14;
+    static constexpr double TreeCarryTime=.34;
+    FVector ReachFrom=FVector::ZeroVector;
+    struct FSoilBurst
+    {
+        TWeakObjectPtr<class UProceduralMeshComponent> Mesh;
+        int32 Index;
+        float Time;
+    };
+    TArray<FSoilBurst> SoilBursts;
+    void ScatterSoil(int32 Index);
+    void TickSoil(float Seconds);
+    void ClearSoil(int32 Index);
     void Aim(float Seconds, FVector2D Delta);
     void Release(bool bForward=false, bool bGentle=false);
     void SyncBodies();
     void LoadHand();
     void CheckRock(float Seconds);
+    int32 FramePickup(int32 Kind);
+    void CheckPickup(float Seconds);
+    void CheckDepth(float Seconds);
+    bool bDepthCheck=false;
+    void ShowTreeTarget();
+    UPROPERTY()
+    TObjectPtr<class UProceduralMeshComponent> TreeTarget;
+    bool bPickupCheck=false;
     bool bRockCheck=false;
     void RockInput(bool Pressed,bool Released,float Seconds);
     int32 TapRock=INDEX_NONE;
@@ -59,7 +186,8 @@ private:
     TSharedPtr<struct FEdenHandRig> HandRig;
     FQuat ContactTilt=FQuat::Identity;
     FVector CameraWeights=FVector::ZeroVector;
-    double HandTime=0;
+    double HandTime=0,PourPose=0;
+    FVector HandTip=FVector::ZeroVector;
     void DrawHand(float Seconds);
     void ReadPointer(APlayerController* PC,float Seconds);
     void CenterPointer();
@@ -103,7 +231,7 @@ private:
     FVector LaunchVelocity(bool bForward) const;
     FVector2D HandPoint() const;
     void ResetBody(int32 Index);
-    TMap<int32,TWeakObjectPtr<class USphereComponent>> Bodies;
+    TMap<int32,TWeakObjectPtr<class UShapeComponent>> Bodies;
     FVector2D Offset=FVector2D::ZeroVector, Gesture=FVector2D::ZeroVector;
     double CarryHeight=3;
     static constexpr double GripTop=.68;
