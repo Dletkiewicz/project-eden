@@ -2,7 +2,7 @@
 
 ## Przepływ danych
 
-1. Python poza silnikiem sprawdza lokalne źródła i zapisuje pośrednią siatkę [EDN1](Terrain.md), [obiekty](Props.md), atlas i [drzewa](Trees.md). Nie interpretuje skryptów jako kodu.
+1. Python poza silnikiem sprawdza lokalne źródła i zapisuje pośrednią siatkę [EDN1](Terrain.md), [obiekty](Props.md), atlas i [drzewa](Trees.md) oraz [dane osad](Village.md). Nie interpretuje skryptów jako kodu.
 2. Python w edytorze importuje tekstury, buduje cztery materiały i poziom FirstIsland z aktorem AEdenIsland oraz PlayerStart. Te pliki można odtworzyć po sklonowaniu. UAT pakuje Content/Local przez UFS i zasoby /Game/Generated.
 3. Po otwarciu poziomu odroczone wywołanie na wątku gry tworzy podgląd w edytorze. W grze robi to BeginPlay. Transient komponenty nie są zapisywane z mapą. Wszystkie obiekty sceny używają tego samego lokalnego początku.
 4. FIslandGrid sprawdza nagłówek, rozmiar i sumy wag. Poziome metry X,Z źródła stają się X,Y w UE. Przeliczenie na centymetry to 100 × (X − 2000, 2600 − Z, Y). Wysokość jest osią Z. FIslandGrid::Ground interpoluje barycentrycznie po tych samych przekątnych, których używa renderer.
@@ -28,10 +28,16 @@ RockBreak.cpp dzieli ruchome kamienie na dwie osobne instancje tej samej siatki.
 
 ## Granice systemów
 
-Działa jeden moduł runtime ProjectEden, z oddzielnym odczytem siatki, prezentacją i sterowaniem. Narzędzia importu mają osobny cykl życia. Logika symulacji, AI, interfejs i zapis to kolejne etapy. Nie ma jeszcze ich implementacji.
+Działa jeden moduł runtime ProjectEden, z oddzielnym odczytem siatki, prezentacją i sterowaniem. Narzędzia importu mają osobny cykl życia. AEdenCamera prowadzi sesję wioski. FVillageSimulation zarządza czasem, potrzebami, decyzjami i rezerwacjami mieszkańców. VillagerVisual i VillageLandscape pokazują stan świata. AEdenMenu steruje pauzą i rysuje informacje o wiosce. Szczegóły zawiera [opis wioski](Village.md).
 
-Docelowy stan świata będzie zawierał stabilne identyfikatory, współrzędne w metrach, czas symulacji i zdarzenia. Renderer odwzoruje stan w komponentach UE. Wejście gracza i AI będą wysyłały polecenia przez te same reguły świata. Interfejs będzie czytał migawki. Zapis będzie obejmował wersję schematu, identyfikator mapy, ziarna losowe i zmiany w stanie, bez wskaźników UE i bez dotykania zapisów oryginału.
+Współrzędne w symulacji są w centymetrach. Rekordy zachowują stałe identyfikatory przez całą sesję. Przyszły zapis Eden powinien obejmować wersję schematu, identyfikator mapy, stan generatora losowego, zegar i rekordy wraz z ich powiązaniami. Zasoby renderera i indeksy przestrzenne można odbudować. Wersja 0.5.0 zachowuje na dysku wyłącznie ustawienia.
+
+## Dźwięk
+
+AEdenCamera przekazuje widok i zdarzenia do FEdenAudio. VillageAudio czyta stabilne identyfikatory, stan i fazę widocznych czynności. Symulacja nie zależy od odtwarzania. Na starcie FEdenAudioBank ładuje wybrane fragmenty wskazane przez lokalny manifest. Kolejka z jednym producentem i jednym odbiorcą przekazuje polecenia do FEdenMixer. Zawartość banku pozostaje niezmienna przez czas życia źródła proceduralnego. FEdenAudioCapture jest aktywne tylko w próbach trasy. [Dane, przypisania i pomiary](Audio.md).
 
 ## Projekt obserwowalnego AI chowańca
+
+[Analiza działania chowańców, lokalny indeks i pierwsza próba](Creatures.md) opisują źródła, ograniczenia i miejsca integracji z dłonią oraz wioską.
 
 Na każdym kroku zapisać lokalnie identyfikator, czas, spostrzeżenia, potrzeby, emocje, relacje, dostępne zachowania, odrzucone warunki oraz składniki oceny i wybór. Krótka pamięć łączy zdarzenia z reakcją gracza. Utrwalone skojarzenia przechowują liczbę obserwacji, niepewność i zmianę preferencji po nagrodzie lub karze. Oddzielić wnioskowanie od wykonania w świecie. Do testów wprowadzić odtwarzanie tych samych zdarzeń i porównanie wyniku przy stałym ziarnie. Panel diagnostyczny powinien umieć wyjaśnić zmianę decyzji po pokazie gracza, bez wpływu na symulację.
