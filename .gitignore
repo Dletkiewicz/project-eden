@@ -37,3 +37,7 @@ __pycache__/
 *.dll
 *.pdb
 *.blend1
+/opencode.json
+*.mind
+*.mind.bak
+*.bundle
